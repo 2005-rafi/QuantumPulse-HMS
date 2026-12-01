@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import { patientAPI } from '../../services/patientAPI';
@@ -245,126 +245,126 @@ const PatientSidebar = ({ patient, latestVitals, isCollapsedMobile = false, onTo
           <span>Contact & Address</span>
         </h3>
         <div className="pp-sidebar-contact-list">
-        <div className="pp-sidebar-contact-item">
-          <Icon.Phone />
-          <div>
-            <div className="pp-sidebar-contact-label">Mobile</div>
-            <div className="pp-sidebar-contact-val">{patient.phone || '—'}</div>
-          </div>
-        </div>
-        {patient.email && (
           <div className="pp-sidebar-contact-item">
-            <Icon.Mail />
+            <Icon.Phone />
             <div>
-              <div className="pp-sidebar-contact-label">Email</div>
-              <div className="pp-sidebar-contact-val">{patient.email}</div>
+              <div className="pp-sidebar-contact-label">Mobile</div>
+              <div className="pp-sidebar-contact-val">{patient.phone || '—'}</div>
             </div>
           </div>
-        )}
-        <div className="pp-sidebar-contact-item">
-          <Icon.Location />
-          <div>
-            <div className="pp-sidebar-contact-label">Location</div>
-            <div className="pp-sidebar-contact-val">{addressText}</div>
-          </div>
-        </div>
-        {patient.emergencyContact?.name && (
-          <div className="pp-sidebar-contact-item">
-            <Icon.Alert />
-            <div>
-              <div className="pp-sidebar-contact-label">Emergency ({patient.emergencyContact.relation || 'Contact'})</div>
-              <div className="pp-sidebar-contact-val">{patient.emergencyContact.name} · {patient.emergencyContact.phone || '—'}</div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Clinical Alerts / Allergies Callout */}
-      {(patient.allergies || patient.operations) && (
-        <div className="pp-sidebar-alerts">
-          {patient.allergies && (
-            <div className="pp-alert-row">
-              <Icon.Droplet />
+          {patient.email && (
+            <div className="pp-sidebar-contact-item">
+              <Icon.Mail />
               <div>
-                <span className="pp-alert-label">Allergies: </span>
-                <span className="pp-alert-val">{patient.allergies}</span>
+                <div className="pp-sidebar-contact-label">Email</div>
+                <div className="pp-sidebar-contact-val">{patient.email}</div>
               </div>
             </div>
           )}
-          {patient.operations && (
-            <div className="pp-alert-row">
-              <Icon.Shield />
+          <div className="pp-sidebar-contact-item">
+            <Icon.Location />
+            <div>
+              <div className="pp-sidebar-contact-label">Location</div>
+              <div className="pp-sidebar-contact-val">{addressText}</div>
+            </div>
+          </div>
+          {patient.emergencyContact?.name && (
+            <div className="pp-sidebar-contact-item">
+              <Icon.Alert />
               <div>
-                <span className="pp-alert-label">Surgeries: </span>
-                <span className="pp-alert-val">{patient.operations}</span>
+                <div className="pp-sidebar-contact-label">Emergency ({patient.emergencyContact.relation || 'Contact'})</div>
+                <div className="pp-sidebar-contact-val">{patient.emergencyContact.name} · {patient.emergencyContact.phone || '—'}</div>
               </div>
             </div>
           )}
         </div>
-      )}
 
-      {/* Latest Vitals Micro-Grid */}
-      <h3 className="pp-sidebar-section-title" style={{ marginTop: '4px' }}>
-        <Icon.Heart />
-        <span>Latest Vitals</span>
-      </h3>
-      {latestVitals ? (
-        <div className="pp-vitals-grid">
-          <div className="pp-vital-tile">
-            <div className="pp-vital-tile-head">
-              <span className="pp-vital-label">BP</span>
-              <Icon.Activity />
-            </div>
-            <div className="pp-vital-value">{latestVitals.bloodPressure || '—'}</div>
+        {/* Clinical Alerts / Allergies Callout */}
+        {(patient.allergies || patient.operations) && (
+          <div className="pp-sidebar-alerts">
+            {patient.allergies && (
+              <div className="pp-alert-row">
+                <Icon.Droplet />
+                <div>
+                  <span className="pp-alert-label">Allergies: </span>
+                  <span className="pp-alert-val">{patient.allergies}</span>
+                </div>
+              </div>
+            )}
+            {patient.operations && (
+              <div className="pp-alert-row">
+                <Icon.Shield />
+                <div>
+                  <span className="pp-alert-label">Surgeries: </span>
+                  <span className="pp-alert-val">{patient.operations}</span>
+                </div>
+              </div>
+            )}
           </div>
-          <div className="pp-vital-tile">
-            <div className="pp-vital-tile-head">
-              <span className="pp-vital-label">Temp</span>
-              <Icon.Thermometer />
+        )}
+
+        {/* Latest Vitals Micro-Grid */}
+        <h3 className="pp-sidebar-section-title" style={{ marginTop: '4px' }}>
+          <Icon.Heart />
+          <span>Latest Vitals</span>
+        </h3>
+        {latestVitals ? (
+          <div className="pp-vitals-grid">
+            <div className="pp-vital-tile">
+              <div className="pp-vital-tile-head">
+                <span className="pp-vital-label">BP</span>
+                <Icon.Activity />
+              </div>
+              <div className="pp-vital-value">{latestVitals.bloodPressure || '—'}</div>
             </div>
-            <div className="pp-vital-value">{latestVitals.temperature ? `${latestVitals.temperature}°F` : '—'}</div>
+            <div className="pp-vital-tile">
+              <div className="pp-vital-tile-head">
+                <span className="pp-vital-label">Temp</span>
+                <Icon.Thermometer />
+              </div>
+              <div className="pp-vital-value">{latestVitals.temperature ? `${latestVitals.temperature}°F` : '—'}</div>
+            </div>
+            <div className="pp-vital-tile">
+              <div className="pp-vital-tile-head">
+                <span className="pp-vital-label">Pulse</span>
+                <Icon.Heart />
+              </div>
+              <div className="pp-vital-value">{latestVitals.pulse ? `${latestVitals.pulse} bpm` : '—'}</div>
+            </div>
+            <div className="pp-vital-tile">
+              <div className="pp-vital-tile-head">
+                <span className="pp-vital-label">SpO₂</span>
+                <Icon.Activity />
+              </div>
+              <div className="pp-vital-value">{latestVitals.oxygenSaturation ? `${latestVitals.oxygenSaturation}%` : '—'}</div>
+            </div>
+            <div className="pp-vital-tile">
+              <div className="pp-vital-tile-head">
+                <span className="pp-vital-label">Weight</span>
+                <span className="material-symbols-rounded" style={{ fontSize: '14px', color: 'var(--md-sys-color-primary)' }}>scale</span>
+              </div>
+              <div className="pp-vital-value">{latestVitals.weight ? `${latestVitals.weight} kg` : '—'}</div>
+            </div>
+            <div className="pp-vital-tile">
+              <div className="pp-vital-tile-head">
+                <span className="pp-vital-label">Height</span>
+                <span className="material-symbols-rounded" style={{ fontSize: '14px', color: 'var(--md-sys-color-primary)' }}>straighten</span>
+              </div>
+              <div className="pp-vital-value">{latestVitals.height ? `${latestVitals.height} cm` : '—'}</div>
+            </div>
+            {bmi && (
+              <div className="pp-vital-bmi-pill">
+                <span>BMI: <strong>{bmi}</strong></span>
+                <span>·</span>
+                <span>{Number(bmi) < 18.5 ? 'Underweight' : Number(bmi) < 25 ? 'Normal' : Number(bmi) < 30 ? 'Overweight' : 'Obese'}</span>
+              </div>
+            )}
           </div>
-          <div className="pp-vital-tile">
-            <div className="pp-vital-tile-head">
-              <span className="pp-vital-label">Pulse</span>
-              <Icon.Heart />
-            </div>
-            <div className="pp-vital-value">{latestVitals.pulse ? `${latestVitals.pulse} bpm` : '—'}</div>
+        ) : (
+          <div style={{ fontSize: '0.8125rem', color: 'var(--md-sys-color-on-surface-variant)', fontStyle: 'italic', padding: '4px 0' }}>
+            No vitals on record yet.
           </div>
-          <div className="pp-vital-tile">
-            <div className="pp-vital-tile-head">
-              <span className="pp-vital-label">SpO₂</span>
-              <Icon.Activity />
-            </div>
-            <div className="pp-vital-value">{latestVitals.oxygenSaturation ? `${latestVitals.oxygenSaturation}%` : '—'}</div>
-          </div>
-          <div className="pp-vital-tile">
-            <div className="pp-vital-tile-head">
-              <span className="pp-vital-label">Weight</span>
-              <span className="material-symbols-rounded" style={{ fontSize: '14px', color: 'var(--md-sys-color-primary)' }}>scale</span>
-            </div>
-            <div className="pp-vital-value">{latestVitals.weight ? `${latestVitals.weight} kg` : '—'}</div>
-          </div>
-          <div className="pp-vital-tile">
-            <div className="pp-vital-tile-head">
-              <span className="pp-vital-label">Height</span>
-              <span className="material-symbols-rounded" style={{ fontSize: '14px', color: 'var(--md-sys-color-primary)' }}>straighten</span>
-            </div>
-            <div className="pp-vital-value">{latestVitals.height ? `${latestVitals.height} cm` : '—'}</div>
-          </div>
-          {bmi && (
-            <div className="pp-vital-bmi-pill">
-              <span>BMI: <strong>{bmi}</strong></span>
-              <span>·</span>
-              <span>{Number(bmi) < 18.5 ? 'Underweight' : Number(bmi) < 25 ? 'Normal' : Number(bmi) < 30 ? 'Overweight' : 'Obese'}</span>
-            </div>
-          )}
-        </div>
-      ) : (
-        <div style={{ fontSize: '0.8125rem', color: 'var(--md-sys-color-on-surface-variant)', fontStyle: 'italic', padding: '4px 0' }}>
-          No vitals on record yet.
-        </div>
-      )}
+        )}
       </div>
     </div>
   );
@@ -591,12 +591,14 @@ const LabOrdersSection = ({ visits }) => {
   const columns = [
     { key: 'testName', header: 'Test Name' },
     { key: 'labName', header: 'Laboratory' },
-    { key: 'visitDate', header: 'Ordered On',
+    {
+      key: 'visitDate', header: 'Ordered On',
       render: (row) => new Date(row.visitDate).toLocaleDateString('en-IN', {
         day: 'numeric', month: 'short', year: 'numeric'
       })
     },
-    { key: 'status', header: 'Status',
+    {
+      key: 'status', header: 'Status',
       render: (row) => {
         const statusColors = {
           'COMPLETED': 'tertiary',
@@ -612,7 +614,8 @@ const LabOrdersSection = ({ visits }) => {
         );
       }
     },
-    { key: 'results', header: 'Results / Reports',
+    {
+      key: 'results', header: 'Results / Reports',
       render: (row) => {
         if (row.status !== 'COMPLETED') return <span className="pp-lab-pending">Awaiting Results</span>;
         const keys = row.results ? Object.keys(row.results) : [];
@@ -988,8 +991,8 @@ const PatientAppointmentsSection = ({
         const timeStr = (row.startTime && row.endTime)
           ? `${row.startTime} – ${row.endTime}`
           : row.slot?.startTime
-          ? `${row.slot.startTime} – ${row.slot.endTime}`
-          : '—';
+            ? `${row.slot.startTime} – ${row.slot.endTime}`
+            : '—';
         return (
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <span style={{ fontWeight: 600 }}>
@@ -1234,9 +1237,12 @@ export const PATIENT_SECTIONS = [
 const PatientProfile = ({ patientId, onBack, onDirectPharmacy, onVisitCreated, headerActions }) => {
   const { user } = useAuth();
   const [patient, setPatient] = useState(null);
+  const patientRef = useRef(null);
+  patientRef.current = patient;
   const [visits, setVisits] = useState([]);
   const [activeAdmission, setActiveAdmission] = useState(null);
   const [loading, setLoading] = useState(true);
+  const profileRequestSeqRef = useRef(0);
 
   // Tab Deep Linking via useSearchParams (?tab=...)
   const [searchParams, setSearchParams] = useSearchParams();
@@ -1270,8 +1276,8 @@ const PatientProfile = ({ patientId, onBack, onDirectPharmacy, onVisitCreated, h
   /* ─── Data Fetching with Universal Identifier Support (ObjectId or MRN) ─── */
   const fetchAppointments = useCallback(async (targetId) => {
     let idToUse = extractEntityId(targetId);
-    if (!idToUse && patient) {
-      idToUse = extractEntityId(patient);
+    if (!idToUse && patientRef.current) {
+      idToUse = extractEntityId(patientRef.current);
     } else if (!idToUse && patientId && typeof patientId === 'string' && /^[0-9a-fA-F]{24}$/.test(patientId)) {
       idToUse = patientId;
     }
@@ -1285,10 +1291,10 @@ const PatientProfile = ({ patientId, onBack, onDirectPharmacy, onVisitCreated, h
       const items = Array.isArray(raw?.items)
         ? raw.items
         : Array.isArray(raw)
-        ? raw
-        : Array.isArray(res.data?.items)
-        ? res.data.items
-        : [];
+          ? raw
+          : Array.isArray(res.data?.items)
+            ? res.data.items
+            : [];
       setAppointments(items);
     } catch (err) {
       console.error('[PatientProfile] appointments fetch error', err);
@@ -1298,13 +1304,15 @@ const PatientProfile = ({ patientId, onBack, onDirectPharmacy, onVisitCreated, h
     } finally {
       setLoadingAppointments(false);
     }
-  }, [patient, patientId]);
+  }, [patientId]);
 
   const fetchProfile = useCallback(async () => {
     if (!patientId) return;
+    const reqId = ++profileRequestSeqRef.current;
     setLoading(true);
     try {
       const patientRes = await patientAPI.getById(patientId);
+      if (profileRequestSeqRef.current !== reqId) return;
       const patientData = patientRes?.data?.data || patientRes?.data || patientRes;
       setPatient(patientData);
 
@@ -1314,6 +1322,8 @@ const PatientProfile = ({ patientId, onBack, onDirectPharmacy, onVisitCreated, h
         visitAPI.getPatientVisits(resolvedDbId),
         ipdApi.getAdmissions({ patientId: resolvedDbId, status: 'ADMITTED' }),
       ]);
+      if (profileRequestSeqRef.current !== reqId) return;
+
       if (visitsRes.status === 'fulfilled') {
         setVisits(visitsRes.value?.data?.data || visitsRes.value?.data || visitsRes.value || []);
       }
@@ -1323,19 +1333,20 @@ const PatientProfile = ({ patientId, onBack, onDirectPharmacy, onVisitCreated, h
       }
       fetchAppointments(resolvedDbId);
     } catch (err) {
+      if (profileRequestSeqRef.current !== reqId) return;
       console.error('[PatientProfile] fetch error', err);
     } finally {
-      setLoading(false);
+      if (profileRequestSeqRef.current === reqId) {
+        setLoading(false);
+      }
     }
   }, [patientId, fetchAppointments]);
 
   useEffect(() => {
-    let cancelled = false;
-    const loadAll = async () => {
-      await fetchProfile();
+    fetchProfile();
+    return () => {
+      profileRequestSeqRef.current += 1;
     };
-    loadAll();
-    return () => { cancelled = true; };
   }, [fetchProfile]);
 
   /* ─── Handlers ─── */

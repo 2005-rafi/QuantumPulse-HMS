@@ -33,7 +33,7 @@ export const ReceptionPatientsView = () => {
 
   const { patientId: routePatientId } = useParams();
   const navigate = useNavigate();
-  const activePatientId = routePatientId || selectedPatient?._id || selectedPatient?.id;
+  const activePatientId = routePatientId || extractEntityId(selectedPatient);
   const isPrintActive = viewKey === 'print' && printData;
 
   const { config: billingConfig } = useBillingTemplateSettings();
@@ -217,8 +217,7 @@ export const ReceptionPatientsView = () => {
         <div key="patients-list" className="reception-view">
           <PatientList
             onSelectPatient={(patient) => {
-              handlePatientSelect?.(patient);
-              navigate(`/dashboard/reception/patients/${patient.mrn || patient._id || patient.id}`);
+              navigate(`/dashboard/reception/patients/${patient.mrn || extractEntityId(patient)}`);
             }}
             onRegisterPatient={() => setIsRegSheetOpen(true)}
           />
