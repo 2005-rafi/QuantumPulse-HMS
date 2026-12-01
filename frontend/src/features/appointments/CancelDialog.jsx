@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Md3Button } from '../../components/md3/Md3FormComponents';
 import { Icon } from '../../components/md3/Md3Widgets';
+import { extractEntityId } from '../../utils/patientFormatters';
 import './AppointmentDashboard.css';
 
 /**
@@ -17,6 +18,14 @@ export const CancelDialog = ({
 }) => {
   const [reason, setReason] = useState('');
   const [localError, setLocalError] = useState('');
+  const appointmentId = extractEntityId(appointment);
+
+  useEffect(() => {
+    if (isOpen) {
+      setReason('');
+      setLocalError('');
+    }
+  }, [isOpen, appointmentId]);
 
   if (!isOpen || !appointment) return null;
 
@@ -29,10 +38,10 @@ export const CancelDialog = ({
 
     setLocalError('');
     try {
-      await onConfirm(appointment._id, reason.trim());
+      await onConfirm(appointmentId, reason.trim());
       onClose();
     } catch (err) {
-      // Handled by parent hook
+      // Handled by parent hook / error prop
     }
   };
 

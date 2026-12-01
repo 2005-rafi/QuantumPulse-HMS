@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Md3Select, Md3DatePicker, Md3Button } from '../../components/md3/Md3FormComponents';
 import { Icon } from '../../components/md3/Md3Widgets';
-import { formatDoctorName } from '../../utils/patientFormatters';
-import { adminAPI } from '../../services/adminAPI';
+import { formatDoctorName, extractEntityId } from '../../utils/patientFormatters';
 import { appointmentAPI } from '../../services/appointmentAPI';
 import api from '../../services/api';
 import './AppointmentDashboard.css';
@@ -21,6 +20,9 @@ export const AppointmentFilters = ({
   const [departments, setDepartments] = useState([]);
   const [doctors, setDoctors] = useState([]);
 
+  const selectedDeptId = extractEntityId(filters.departmentId);
+  const selectedDocId = extractEntityId(filters.doctorId);
+
   // Load active clinical departments
   useEffect(() => {
     let cancelled = false;
@@ -28,11 +30,19 @@ export const AppointmentFilters = ({
       .get('/departments')
       .then((res) => {
         if (!cancelled) {
-          const list = res.data?.data || res.data || [];
-          setDepartments(list.filter((d) => d.status === 'Active' || d.type === 'CLINICAL'));
+          const list = Array.isArray(res.data?.data) ? res.data.data : (Array.isArray(res.data) ? res.data : []);
+          const clinical = list.filter(
+            (d) => d.status === 'Active' && (d.type === 'CLINICAL' || d.type === 'CLINICAL/DIAGNOSTIC' || (!d.type && d.code !== 'ADM'))
+          );
+          setDepartments(clinical.length > 0 ? clinical : list.filter((d) => d.status === 'Active'));
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (!cancelled) {
+          console.error('Failed to load filter departments:', err);
+          setDepartments([]);
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -41,30 +51,35 @@ export const AppointmentFilters = ({
   // Load doctors filtered by selected department
   useEffect(() => {
     let cancelled = false;
-    const params = filters.departmentId ? { departmentId: filters.departmentId } : {};
+    const params = selectedDeptId ? { departmentId: selectedDeptId } : {};
     appointmentAPI
       .getDoctors(params)
       .then((res) => {
         if (!cancelled) {
-          const list = res.data?.data || res.data || [];
+          const list = Array.isArray(res.data?.data) ? res.data.data : (Array.isArray(res.data) ? res.data : []);
           setDoctors(list);
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (!cancelled) {
+          console.error('Failed to load filter doctors:', err);
+          setDoctors([]);
+        }
+      });
     return () => {
       cancelled = true;
     };
-  }, [filters.departmentId]);
+  }, [selectedDeptId]);
 
   const departmentOptions = [
     { value: '', label: 'All Departments' },
-    ...departments.map((d) => ({ value: d._id || d.id, label: `${d.name} (${d.code || 'GEN'})` })),
+    ...departments.map((d) => ({ value: extractEntityId(d), label: `${d.name} (${d.code || 'GEN'})` })),
   ];
 
   const doctorOptions = [
     { value: '', label: 'All Doctors' },
     ...doctors.map((doc) => ({
-      value: doc._id || doc.id,
+      value: extractEntityId(doc),
       label: `${formatDoctorName(doc.fullName)} (${doc.primarySpecialization || doc.position || 'General'})`,
     })),
   ];
@@ -103,9 +118,9 @@ export const AppointmentFilters = ({
           <label className="appt-filter-label">Department</label>
           <Md3Select
             id="appt-filter-dept"
-            value={filters.departmentId || ''}
+            value={selectedDeptId}
             options={departmentOptions}
-            onChange={(e) => onFilterChange('departmentId', e.target.value)}
+            onChange={(e) => onFilterChange('departmentId', extractEntityId(e.target.value))}
           />
         </div>
 
@@ -114,9 +129,9 @@ export const AppointmentFilters = ({
           <label className="appt-filter-label">Doctor</label>
           <Md3Select
             id="appt-filter-doctor"
-            value={filters.doctorId || ''}
+            value={selectedDocId}
             options={doctorOptions}
-            onChange={(e) => onFilterChange('doctorId', e.target.value)}
+            onChange={(e) => onFilterChange('doctorId', extractEntityId(e.target.value))}
           />
         </div>
 

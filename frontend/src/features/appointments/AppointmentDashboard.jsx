@@ -13,6 +13,7 @@ import DoctorScheduleManager from './DoctorScheduleManager';
 import { Md3BottomSheet, Md3Fab, Md3Button } from '../../components/md3/Md3FormComponents';
 import { Icon } from '../../components/md3/Md3Widgets';
 import Md3ConfirmDialog from '../../components/md3/Md3ConfirmDialog';
+import { extractEntityId } from '../../utils/patientFormatters';
 import './AppointmentDashboard.css';
 
 /**
@@ -84,8 +85,12 @@ export const AppointmentDashboard = ({ user, onVisitCreated }) => {
 
   const handleConfirmMissed = async () => {
     if (appointmentForMissed) {
-      await markMissed(appointmentForMissed._id);
-      setAppointmentForMissed(null);
+      try {
+        await markMissed(extractEntityId(appointmentForMissed));
+        setAppointmentForMissed(null);
+      } catch (err) {
+        // Error surfaced by useAppointmentActions
+      }
     }
   };
 

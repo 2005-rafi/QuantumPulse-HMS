@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Md3Button } from '../../components/md3/Md3FormComponents';
 import { Icon } from '../../components/md3/Md3Widgets';
-import { formatDoctorName } from '../../utils/patientFormatters';
+import { formatDoctorName, extractEntityId } from '../../utils/patientFormatters';
 import './AppointmentDashboard.css';
 
 /**
@@ -18,15 +18,24 @@ export const CheckInDialog = ({
   error = null,
 }) => {
   const [checkedInResult, setCheckedInResult] = useState(null);
+  const appointmentId = extractEntityId(appointment);
+
+  useEffect(() => {
+    if (isOpen) {
+      setCheckedInResult(null);
+    }
+  }, [isOpen, appointmentId]);
 
   if (!isOpen || !appointment) return null;
 
   const handleCheckIn = async () => {
     try {
-      const res = await onConfirm(appointment._id);
-      setCheckedInResult(res);
+      const res = await onConfirm(appointmentId);
+      if (res) {
+        setCheckedInResult(res);
+      }
     } catch (e) {
-      // Error handled by parent hook
+      // Error handled by parent hook / error prop
     }
   };
 

@@ -56,7 +56,21 @@ const parameterCoercionMiddleware = (req, res, next) => {
       }
 
       // Ensure scalar parameters are strings, not injection dictionaries
-      const scalarParams = ['status', 'search', 'sortBy', 'sortOrder', 'mrn', 'visitType', 'departmentId'];
+      const scalarParams = [
+        'status',
+        'search',
+        'sortBy',
+        'sortOrder',
+        'mrn',
+        'visitType',
+        'departmentId',
+        'doctorId',
+        'patientId',
+        'date',
+        'startDate',
+        'endDate',
+        'appointmentType',
+      ];
       for (const param of scalarParams) {
         if (req.query[param] !== undefined) {
           if (typeof req.query[param] === 'object' && req.query[param] !== null) {

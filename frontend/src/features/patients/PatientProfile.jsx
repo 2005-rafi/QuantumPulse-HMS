@@ -9,7 +9,7 @@ import ipdApi from '../../services/ipdApi';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import PrintablePatientIdCard from '../../components/patients/PrintablePatientIdCard';
-import { formatDoctorName, formatVisitStatus } from '../../utils/patientFormatters';
+import { formatDoctorName, formatVisitStatus, extractEntityId } from '../../utils/patientFormatters';
 import { Md3Button, Md3TextField, Md3Select, Md3BottomSheet } from '../../components/md3/Md3FormComponents';
 import Md3ClinicalDrawer from '../../components/md3/Md3ClinicalDrawer';
 import { AppointmentForm } from '../appointments/AppointmentForm';
@@ -1141,7 +1141,7 @@ const CancelVisitDialog = ({ visit, isOpen, onClose, onConfirm, loading, error }
       return;
     }
     setLocalError('');
-    await onConfirm(visit._id, reason.trim());
+    await onConfirm(extractEntityId(visit), reason.trim());
   };
 
   return createPortal(
@@ -1269,10 +1269,10 @@ const PatientProfile = ({ patientId, onBack, onDirectPharmacy, onVisitCreated, h
 
   /* ─── Data Fetching with Universal Identifier Support (ObjectId or MRN) ─── */
   const fetchAppointments = useCallback(async (targetId) => {
-    let idToUse = targetId;
-    if (!idToUse && patient?._id) {
-      idToUse = patient._id;
-    } else if (!idToUse && patientId && typeof patientId === 'string' && patientId.length === 24) {
+    let idToUse = extractEntityId(targetId);
+    if (!idToUse && patient) {
+      idToUse = extractEntityId(patient);
+    } else if (!idToUse && patientId && typeof patientId === 'string' && /^[0-9a-fA-F]{24}$/.test(patientId)) {
       idToUse = patientId;
     }
     if (!idToUse) return;
@@ -1298,7 +1298,7 @@ const PatientProfile = ({ patientId, onBack, onDirectPharmacy, onVisitCreated, h
     } finally {
       setLoadingAppointments(false);
     }
-  }, [patient?._id, patientId]);
+  }, [patient, patientId]);
 
   const fetchProfile = useCallback(async () => {
     if (!patientId) return;
@@ -1308,7 +1308,7 @@ const PatientProfile = ({ patientId, onBack, onDirectPharmacy, onVisitCreated, h
       const patientData = patientRes?.data?.data || patientRes?.data || patientRes;
       setPatient(patientData);
 
-      const resolvedDbId = patientData?._id || patientId;
+      const resolvedDbId = extractEntityId(patientData) || patientId;
 
       const [visitsRes, admRes] = await Promise.allSettled([
         visitAPI.getPatientVisits(resolvedDbId),
@@ -1341,7 +1341,7 @@ const PatientProfile = ({ patientId, onBack, onDirectPharmacy, onVisitCreated, h
   /* ─── Handlers ─── */
   const handleDirectPharmacy = async () => {
     try {
-      const res = await visitAPI.create({ patientId: patient._id, isDirectPharmacy: true });
+      const res = await visitAPI.create({ patientId: extractEntityId(patient), isDirectPharmacy: true });
       if (onDirectPharmacy) onDirectPharmacy(res.data.data);
     } catch {
       console.error('Failed to create direct pharmacy visit');
@@ -1353,14 +1353,17 @@ const PatientProfile = ({ patientId, onBack, onDirectPharmacy, onVisitCreated, h
     setActionLoading(true);
     setActionError(null);
     try {
-      const res = await appointmentAPI.checkIn(apptId);
-      setAppointmentForCheckIn(null);
-      fetchAppointments(patient?._id);
-      if (onVisitCreated && res.data?.data?.visit) {
-        onVisitCreated({ patient, visit: res.data.data.visit });
+      const cleanId = extractEntityId(apptId);
+      const res = await appointmentAPI.checkIn(cleanId);
+      const data = res.data?.data || res.data;
+      fetchAppointments(extractEntityId(patient));
+      if (onVisitCreated && data?.visit) {
+        onVisitCreated({ patient, visit: data.visit });
       }
+      return data;
     } catch (err) {
       setActionError(err.response?.data?.message || err.message || 'Check-in failed');
+      throw err;
     } finally {
       setActionLoading(false);
     }
@@ -1370,11 +1373,14 @@ const PatientProfile = ({ patientId, onBack, onDirectPharmacy, onVisitCreated, h
     setActionLoading(true);
     setActionError(null);
     try {
-      await appointmentAPI.reschedule(apptId, payload);
+      const cleanId = extractEntityId(apptId);
+      const res = await appointmentAPI.reschedule(cleanId, payload);
       setAppointmentForReschedule(null);
-      fetchAppointments(patient?._id);
+      fetchAppointments(extractEntityId(patient));
+      return res.data?.data || res.data;
     } catch (err) {
       setActionError(err.response?.data?.message || err.message || 'Reschedule failed');
+      throw err;
     } finally {
       setActionLoading(false);
     }
@@ -1384,11 +1390,14 @@ const PatientProfile = ({ patientId, onBack, onDirectPharmacy, onVisitCreated, h
     setActionLoading(true);
     setActionError(null);
     try {
-      await appointmentAPI.cancel(apptId, { cancellationReason: reason });
+      const cleanId = extractEntityId(apptId);
+      const res = await appointmentAPI.cancel(cleanId, { cancellationReason: reason });
       setAppointmentForCancel(null);
-      fetchAppointments(patient?._id);
+      fetchAppointments(extractEntityId(patient));
+      return res.data?.data || res.data;
     } catch (err) {
       setActionError(err.response?.data?.message || err.message || 'Cancellation failed');
+      throw err;
     } finally {
       setActionLoading(false);
     }
@@ -1398,11 +1407,12 @@ const PatientProfile = ({ patientId, onBack, onDirectPharmacy, onVisitCreated, h
     setActionLoading(true);
     setActionError(null);
     try {
-      await visitAPI.cancelVisit(visitId, { cancellationReason: reason });
+      await visitAPI.cancelVisit(extractEntityId(visitId), { cancellationReason: reason });
       setVisitForCancel(null);
       fetchProfile();
     } catch (err) {
       setActionError(err.response?.data?.message || err.message || 'Visit cancellation failed');
+      throw err;
     } finally {
       setActionLoading(false);
     }
@@ -1672,7 +1682,7 @@ const PatientProfile = ({ patientId, onBack, onDirectPharmacy, onVisitCreated, h
           preselectedPatient={patient}
           onSuccess={(created) => {
             setIsScheduleModalOpen(false);
-            fetchAppointments(patient?._id);
+            fetchAppointments(extractEntityId(patient));
             handleTabChange('appointments');
           }}
           onCancel={() => setIsScheduleModalOpen(false)}
@@ -1728,7 +1738,7 @@ const PatientProfile = ({ patientId, onBack, onDirectPharmacy, onVisitCreated, h
         onSuccess={(created) => {
           setIsNewVisitModalOpen(false);
           fetchProfile();
-          fetchAppointments(patient?._id);
+          fetchAppointments(extractEntityId(patient));
           if (onVisitCreated) {
             onVisitCreated(created);
           }

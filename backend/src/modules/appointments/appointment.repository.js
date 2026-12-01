@@ -158,6 +158,7 @@ class AppointmentRepository {
   }
 
   async countSlotOccupancy(doctorId, date, startTime, options = {}) {
+    const { excludeAppointmentId, ...mongooseOptions } = options;
     const startOfDay = new Date(date);
     startOfDay.setUTCHours(0, 0, 0, 0);
     const endOfDay = new Date(date);
@@ -170,7 +171,11 @@ class AppointmentRepository {
       status: { $in: ['SCHEDULED', 'CHECKED_IN'] },
     };
 
-    return Appointment.countDocuments(query, options);
+    if (excludeAppointmentId) {
+      query._id = { $ne: excludeAppointmentId };
+    }
+
+    return Appointment.countDocuments(query, mongooseOptions);
   }
 
   async findActiveAppointmentsForDoctorOnDate(doctorId, date, options = {}) {

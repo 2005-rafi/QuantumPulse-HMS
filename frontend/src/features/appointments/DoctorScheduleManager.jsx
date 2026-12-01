@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Md3Button, Md3Select, Md3TextField } from '../../components/md3/Md3FormComponents';
+import { Md3Button, Md3Select } from '../../components/md3/Md3FormComponents';
 import { Icon } from '../../components/md3/Md3Widgets';
-import { formatDoctorName } from '../../utils/patientFormatters';
+import { formatDoctorName, extractEntityId } from '../../utils/patientFormatters';
 import { appointmentAPI } from '../../services/appointmentAPI';
 import api from '../../services/api';
 import './AppointmentDashboard.css';
@@ -29,48 +29,100 @@ export const DoctorScheduleManager = ({ onClose }) => {
   const [maxPatientsPerSlot, setMaxPatientsPerSlot] = useState(1);
 
   useEffect(() => {
-    // Load departments
-    api.get('/departments').then((res) => {
-      const depts = res.data?.data || res.data || [];
-      setDepartments(depts);
-      if (depts.length > 0) setSelectedDepartmentId(depts[0]._id || depts[0].id);
-    }).catch(() => {});
+    let cancelled = false;
 
-    // Load doctors
-    appointmentAPI.getDoctors().then((res) => {
-      const docs = res.data?.data || res.data || [];
-      setDoctors(docs);
-      if (docs.length > 0) setSelectedDoctorId(docs[0]._id || docs[0].id);
-    }).catch(() => {});
+    Promise.allSettled([api.get('/departments'), appointmentAPI.getDoctors()]).then(([deptRes, docRes]) => {
+      if (cancelled) return;
+
+      let finalDepts = [];
+      if (deptRes.status === 'fulfilled') {
+        const depts = Array.isArray(deptRes.value.data?.data)
+          ? deptRes.value.data.data
+          : (Array.isArray(deptRes.value.data) ? deptRes.value.data : []);
+        const clinical = depts.filter(
+          (d) => d.status === 'Active' && (d.type === 'CLINICAL' || d.type === 'CLINICAL/DIAGNOSTIC' || (!d.type && d.code !== 'ADM'))
+        );
+        finalDepts = clinical.length > 0 ? clinical : depts.filter((d) => d.status === 'Active');
+        setDepartments(finalDepts);
+      }
+
+      if (docRes.status === 'fulfilled') {
+        const docs = Array.isArray(docRes.value.data?.data)
+          ? docRes.value.data.data
+          : (Array.isArray(docRes.value.data) ? docRes.value.data : []);
+        setDoctors(docs);
+        if (docs.length > 0) {
+          const firstDocId = extractEntityId(docs[0]);
+          setSelectedDoctorId(firstDocId);
+          const docDeptId = extractEntityId(docs[0].departmentId);
+          setSelectedDepartmentId(docDeptId || (finalDepts.length > 0 ? extractEntityId(finalDepts[0]) : ''));
+        } else if (finalDepts.length > 0) {
+          setSelectedDepartmentId(extractEntityId(finalDepts[0]));
+        }
+      } else if (finalDepts.length > 0) {
+        setSelectedDepartmentId(extractEntityId(finalDepts[0]));
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
-    if (!selectedDoctorId) {
+    const cleanDoctorId = extractEntityId(selectedDoctorId);
+    if (!cleanDoctorId) {
       setSchedules([]);
       return;
     }
 
+    let cancelled = false;
     setLoading(true);
     appointmentAPI
-      .getSchedules(selectedDoctorId)
+      .getSchedules(cleanDoctorId)
       .then((res) => {
-        setSchedules(res.data?.data || res.data || []);
+        if (!cancelled) {
+          setSchedules(res.data?.data || res.data || []);
+        }
       })
-      .catch((err) => console.error('Failed to load schedules:', err))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (!cancelled) {
+          console.error('Failed to load schedules:', err);
+          setStatusMsg({ type: 'error', text: err.response?.data?.message || 'Failed to load doctor schedules' });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [selectedDoctorId]);
+
+  const handleDoctorChange = (nextDocId) => {
+    const cleanId = extractEntityId(nextDocId);
+    setSelectedDoctorId(cleanId);
+    const matchedDoc = doctors.find((d) => extractEntityId(d) === cleanId);
+    const matchedDeptId = extractEntityId(matchedDoc?.departmentId);
+    if (matchedDeptId) {
+      setSelectedDepartmentId(matchedDeptId);
+    }
+  };
 
   const handleSaveSchedule = async (e) => {
     e.preventDefault();
-    if (!selectedDoctorId || !selectedDepartmentId) return;
+    const cleanDoctorId = extractEntityId(selectedDoctorId);
+    const cleanDepartmentId = extractEntityId(selectedDepartmentId);
+    if (!cleanDoctorId || !cleanDepartmentId) return;
 
     try {
       setSaving(true);
       setStatusMsg(null);
 
       const payload = {
-        doctorId: selectedDoctorId,
-        departmentId: selectedDepartmentId,
+        doctorId: cleanDoctorId,
+        departmentId: cleanDepartmentId,
         dayOfWeek: Number(dayOfWeek),
         startTime,
         endTime,
@@ -83,7 +135,7 @@ export const DoctorScheduleManager = ({ onClose }) => {
       setStatusMsg({ type: 'success', text: `Schedule for ${DAYS[dayOfWeek]} saved successfully!` });
 
       // Refresh doctor's schedule list
-      const res = await appointmentAPI.getSchedules(selectedDoctorId);
+      const res = await appointmentAPI.getSchedules(cleanDoctorId);
       setSchedules(res.data?.data || res.data || []);
     } catch (err) {
       console.error('Failed to save schedule:', err);
@@ -125,11 +177,12 @@ export const DoctorScheduleManager = ({ onClose }) => {
             <Md3Select
               id="sched-doc"
               value={selectedDoctorId}
+              placeholder="Select a doctor"
               options={doctors.map((d) => ({
-                value: d._id || d.id,
+                value: extractEntityId(d),
                 label: `${formatDoctorName(d.fullName)} (${d.primarySpecialization || d.position || 'General'})`,
               }))}
-              onChange={(e) => setSelectedDoctorId(e.target.value)}
+              onChange={(e) => handleDoctorChange(e.target.value)}
             />
           </div>
 
@@ -138,11 +191,12 @@ export const DoctorScheduleManager = ({ onClose }) => {
             <Md3Select
               id="sched-dept"
               value={selectedDepartmentId}
+              placeholder="Select a department"
               options={departments.map((d) => ({
-                value: d._id || d.id,
+                value: extractEntityId(d),
                 label: d.name,
               }))}
-              onChange={(e) => setSelectedDepartmentId(e.target.value)}
+              onChange={(e) => setSelectedDepartmentId(extractEntityId(e.target.value))}
             />
           </div>
         </div>

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Md3Button, Md3Select, Md3DatePicker, Md3TextField } from '../../components/md3/Md3FormComponents';
+import { Md3Button, Md3Select, Md3DatePicker } from '../../components/md3/Md3FormComponents';
 import { Icon } from '../../components/md3/Md3Widgets';
-import { formatDoctorName } from '../../utils/patientFormatters';
+import { formatDoctorName, formatSafeDate, extractEntityId } from '../../utils/patientFormatters';
+import { getLocalDateWithOffset } from '../../utils/dateFormatting';
 import { patientAPI } from '../../services/patientAPI';
 import { appointmentAPI } from '../../services/appointmentAPI';
 import { useAppointmentAvailability } from '../../hooks/useAppointmentAvailability';
@@ -24,15 +25,14 @@ export const AppointmentForm = ({ onSuccess, onCancel, preselectedPatient = null
 
   // Step 2: Department, Doctor, Date & Slot
   const [departments, setDepartments] = useState([]);
+  const [departmentsLoading, setDepartmentsLoading] = useState(true);
+  const [departmentsError, setDepartmentsError] = useState('');
   const [selectedDepartmentId, setSelectedDepartmentId] = useState('');
   const [doctors, setDoctors] = useState([]);
+  const [doctorsLoading, setDoctorsLoading] = useState(false);
+  const [doctorsError, setDoctorsError] = useState('');
   const [selectedDoctorId, setSelectedDoctorId] = useState('');
-  const [selectedDate, setSelectedDate] = useState(() => {
-    // Tomorrow by default
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    return d.toISOString().split('T')[0];
-  });
+  const [selectedDate, setSelectedDate] = useState(() => getLocalDateWithOffset(1));
   const [selectedSlot, setSelectedSlot] = useState(null);
 
   // Step 3: Type & Reason
@@ -64,39 +64,79 @@ export const AppointmentForm = ({ onSuccess, onCancel, preselectedPatient = null
   // Load clinical departments
   useEffect(() => {
     let cancelled = false;
-    api.get('/departments').then((res) => {
-      if (!cancelled) {
-        const list = res.data?.data || res.data || [];
-        const clinical = list.filter(
-          (d) => d.status === 'Active' && (d.type === 'CLINICAL' || d.type === 'CLINICAL/DIAGNOSTIC' || (!d.type && d.code !== 'ADM'))
-        );
-        const finalList = clinical.length > 0 ? clinical : list.filter((d) => d.status === 'Active');
-        setDepartments(finalList);
-        if (finalList.length > 0 && !selectedDepartmentId) {
-          setSelectedDepartmentId(finalList[0]._id || finalList[0].id);
+    setDepartmentsLoading(true);
+    setDepartmentsError('');
+
+    api.get('/departments')
+      .then((res) => {
+        if (!cancelled) {
+          const list = Array.isArray(res.data?.data) ? res.data.data : (Array.isArray(res.data) ? res.data : []);
+          const clinical = list.filter(
+            (d) => d.status === 'Active' && (d.type === 'CLINICAL' || d.type === 'CLINICAL/DIAGNOSTIC' || (!d.type && d.code !== 'ADM'))
+          );
+          const finalList = clinical.length > 0 ? clinical : list.filter((d) => d.status === 'Active');
+          setDepartments(finalList);
+          if (finalList.length > 0) {
+            setSelectedDepartmentId((prev) => prev || extractEntityId(finalList[0]));
+          }
         }
-      }
-    }).catch(() => {});
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.error('Failed to load departments:', err);
+          setDepartments([]);
+          setDepartmentsError(err.response?.data?.message || 'Unable to load departments');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setDepartmentsLoading(false);
+        }
+      });
     return () => { cancelled = true; };
   }, []);
 
   // Load doctors filtered by department
   useEffect(() => {
     let cancelled = false;
-    if (!selectedDepartmentId) return;
+    const deptId = extractEntityId(selectedDepartmentId);
+    if (!deptId) {
+      setDoctors([]);
+      setSelectedDoctorId('');
+      setDoctorsError('');
+      setDoctorsLoading(false);
+      return;
+    }
 
-    appointmentAPI.getDoctors({ departmentId: selectedDepartmentId }).then((res) => {
-      if (!cancelled) {
-        const list = res.data?.data || res.data || [];
-        setDoctors(list);
-        if (list.length > 0) {
-          setSelectedDoctorId(list[0]._id || list[0].id);
-        } else {
-          setSelectedDoctorId('');
+    setDoctorsLoading(true);
+    setDoctorsError('');
+
+    appointmentAPI.getDoctors({ departmentId: deptId })
+      .then((res) => {
+        if (!cancelled) {
+          const list = Array.isArray(res.data?.data) ? res.data.data : (Array.isArray(res.data) ? res.data : []);
+          setDoctors(list);
+          if (list.length > 0) {
+            setSelectedDoctorId(extractEntityId(list[0]));
+          } else {
+            setSelectedDoctorId('');
+          }
+          setSelectedSlot(null);
         }
-        setSelectedSlot(null);
-      }
-    }).catch(() => {});
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.error('Failed to load doctors for department:', err);
+          setDoctors([]);
+          setSelectedDoctorId('');
+          setDoctorsError(err.response?.data?.message || 'Unable to load doctors for this department');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setDoctorsLoading(false);
+        }
+      });
     return () => { cancelled = true; };
   }, [selectedDepartmentId]);
 
@@ -153,17 +193,28 @@ export const AppointmentForm = ({ onSuccess, onCancel, preselectedPatient = null
   }, [patientSearch]);
 
   const handleDepartmentChange = (deptId) => {
-    setSelectedDepartmentId(deptId);
+    const normalizedDeptId = extractEntityId(deptId);
+    if (normalizedDeptId === selectedDepartmentId) return;
+    setSelectedDepartmentId(normalizedDeptId);
+    setSelectedDoctorId('');
+    setDoctors([]);
+    setDoctorsError('');
     setSelectedSlot(null);
   };
 
   const handleDoctorChange = (docId) => {
-    setSelectedDoctorId(docId);
+    const normalizedDocId = extractEntityId(docId);
+    if (normalizedDocId === selectedDoctorId) return;
+    setSelectedDoctorId(normalizedDocId);
     setSelectedSlot(null);
   };
 
   const handleSubmit = async () => {
-    if (!selectedPatient || !selectedDoctorId || !selectedDepartmentId || !selectedSlot) {
+    const cleanPatientId = extractEntityId(selectedPatient);
+    const cleanDeptId = extractEntityId(selectedDepartmentId);
+    const cleanDoctorId = extractEntityId(selectedDoctorId);
+
+    if (!cleanPatientId || !cleanDoctorId || !cleanDeptId || !selectedSlot) {
       setFormError('Please fill out all required fields before confirming.');
       return;
     }
@@ -173,9 +224,9 @@ export const AppointmentForm = ({ onSuccess, onCancel, preselectedPatient = null
       setFormError('');
 
       const payload = {
-        patientId: selectedPatient._id || selectedPatient.id,
-        departmentId: selectedDepartmentId,
-        doctorId: selectedDoctorId,
+        patientId: cleanPatientId,
+        departmentId: cleanDeptId,
+        doctorId: cleanDoctorId,
         appointmentType,
         appointmentDate: selectedDate,
         startTime: selectedSlot.startTime,
@@ -199,8 +250,8 @@ export const AppointmentForm = ({ onSuccess, onCancel, preselectedPatient = null
     }
   };
 
-  const selectedDoctorObj = doctors.find((d) => (d._id || d.id) === selectedDoctorId);
-  const selectedDeptObj = departments.find((d) => (d._id || d.id) === selectedDepartmentId);
+  const selectedDoctorObj = doctors.find((d) => extractEntityId(d) === extractEntityId(selectedDoctorId));
+  const selectedDeptObj = departments.find((d) => extractEntityId(d) === extractEntityId(selectedDepartmentId));
 
   return (
     <div className="appt-form-wizard">
@@ -281,10 +332,11 @@ export const AppointmentForm = ({ onSuccess, onCancel, preselectedPatient = null
             ) : patientResults.length > 0 ? (
               <div className="appt-patient-results-list" role="list">
                 {patientResults.map((p) => {
-                  const isChosen = selectedPatient && (selectedPatient._id || selectedPatient.id) === (p._id || p.id);
+                  const patientKey = extractEntityId(p);
+                  const isChosen = selectedPatient && extractEntityId(selectedPatient) === patientKey;
                   return (
                     <div
-                      key={p._id || p.id}
+                      key={patientKey || p.mrn}
                       className={`appt-patient-result-item ${isChosen ? 'selected' : ''}`}
                       onClick={() => setSelectedPatient(p)}
                       role="button"
@@ -397,9 +449,12 @@ export const AppointmentForm = ({ onSuccess, onCancel, preselectedPatient = null
                 id="booking-dept"
                 value={selectedDepartmentId}
                 options={departments.map((d) => ({
-                  value: d._id || d.id,
+                  value: extractEntityId(d),
                   label: `${d.name} (${d.code || 'GEN'})`,
                 }))}
+                placeholder={departmentsLoading ? 'Loading departments...' : 'No active departments available'}
+                disabled={departmentsLoading || departments.length === 0}
+                error={departmentsError}
                 onChange={(e) => handleDepartmentChange(e.target.value)}
               />
             </div>
@@ -411,9 +466,18 @@ export const AppointmentForm = ({ onSuccess, onCancel, preselectedPatient = null
                 id="booking-doctor"
                 value={selectedDoctorId}
                 options={doctors.map((doc) => ({
-                  value: doc._id || doc.id,
+                  value: extractEntityId(doc),
                   label: `${formatDoctorName(doc.fullName)} (${doc.primarySpecialization || doc.position || 'General'})`,
                 }))}
+                placeholder={
+                  doctorsLoading
+                    ? 'Loading doctors...'
+                    : !selectedDepartmentId
+                      ? 'Select a department first'
+                      : 'No active doctors in this department'
+                }
+                disabled={!selectedDepartmentId || doctorsLoading || doctors.length === 0}
+                error={doctorsError}
                 onChange={(e) => handleDoctorChange(e.target.value)}
               />
             </div>
@@ -503,7 +567,7 @@ export const AppointmentForm = ({ onSuccess, onCancel, preselectedPatient = null
             <div className="appt-summary-row">
               <span className="appt-summary-label">Schedule Slot</span>
               <span className="appt-summary-value highlight">
-                {selectedSlot?.startTime} – {selectedSlot?.endTime} ({new Date(selectedDate).toLocaleDateString()})
+                {selectedSlot?.startTime} – {selectedSlot?.endTime} ({formatSafeDate(selectedDate)})
               </span>
             </div>
             <div className="appt-summary-row">

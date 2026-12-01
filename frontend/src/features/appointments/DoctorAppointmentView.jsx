@@ -4,6 +4,8 @@ import { Icon } from '../../components/md3/Md3Widgets';
 import { Md3Button, Md3DatePicker } from '../../components/md3/Md3FormComponents';
 import ClinicalPatientOverlayDialog from '../../components/md3/ClinicalPatientOverlayDialog';
 import AppointmentStatusBadge from './AppointmentStatusBadge';
+import { extractEntityId } from '../../utils/patientFormatters';
+import { toLocalDateInputValue, getLocalDateWithOffset } from '../../utils/dateFormatting';
 import './AppointmentDashboard.css';
 
 /**
@@ -12,21 +14,18 @@ import './AppointmentDashboard.css';
  */
 export const DoctorAppointmentView = ({ doctorId, onOpenVisit }) => {
   const [filterMode, setFilterMode] = useState('upcoming'); // 'today' | 'tomorrow' | 'upcoming' | 'all' | 'custom'
-  const [customDate, setCustomDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [customDate, setCustomDate] = useState(() => toLocalDateInputValue());
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeOverlayType, setActiveOverlayType] = useState(null); // 'total' | 'checkedIn' | 'scheduled' | 'completed' | null
 
   const getTargetDate = (mode) => {
-    const today = new Date();
     if (mode === 'today') {
-      return today.toISOString().split('T')[0];
+      return getLocalDateWithOffset(0);
     }
     if (mode === 'tomorrow') {
-      const tomorrow = new Date(today);
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      return tomorrow.toISOString().split('T')[0];
+      return getLocalDateWithOffset(1);
     }
     if (mode === 'custom') {
       return customDate;
@@ -35,7 +34,8 @@ export const DoctorAppointmentView = ({ doctorId, onOpenVisit }) => {
   };
 
   const fetchDoctorAppointments = useCallback(async () => {
-    if (!doctorId) return;
+    const cleanDoctorId = extractEntityId(doctorId);
+    if (!cleanDoctorId) return;
     try {
       setLoading(true);
       setError(null);
@@ -44,14 +44,14 @@ export const DoctorAppointmentView = ({ doctorId, onOpenVisit }) => {
       let res;
 
       if (filterMode === 'all') {
-        res = await appointmentAPI.getAll({ doctorId, limit: 100 });
+        res = await appointmentAPI.getAll({ doctorId: cleanDoctorId, limit: 100 });
       } else if (filterMode === 'upcoming') {
-        const todayStr = new Date().toISOString().split('T')[0];
-        res = await appointmentAPI.getAll({ doctorId, startDate: todayStr, limit: 100 });
+        const todayStr = toLocalDateInputValue();
+        res = await appointmentAPI.getAll({ doctorId: cleanDoctorId, startDate: todayStr, limit: 100 });
       } else if (targetDate) {
-        res = await appointmentAPI.getDoctorAppointments(doctorId, { date: targetDate });
+        res = await appointmentAPI.getDoctorAppointments(cleanDoctorId, { date: targetDate });
       } else {
-        res = await appointmentAPI.getAll({ doctorId, limit: 100 });
+        res = await appointmentAPI.getAll({ doctorId: cleanDoctorId, limit: 100 });
       }
 
       const data = res.data?.data || res.data || {};

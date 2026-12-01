@@ -168,3 +168,28 @@ export const formatTimeOnly = (dateString) => {
   }
 };
 
+/**
+ * Formats a Date (or date-like input) into local YYYY-MM-DD without UTC shift.
+ * @param {Date|string|number} dateInput
+ * @returns {string}
+ */
+export const toLocalDateInputValue = (dateInput = new Date()) => {
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (isNaN(d.getTime())) return '';
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+/**
+ * Returns local YYYY-MM-DD offset by N days from today (e.g. 0 = today, 1 = tomorrow).
+ * @param {number} offsetDays
+ * @returns {string}
+ */
+export const getLocalDateWithOffset = (offsetDays = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return toLocalDateInputValue(d);
+};
+

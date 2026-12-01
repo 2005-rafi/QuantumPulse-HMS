@@ -39,35 +39,63 @@ const getPermissionCodesForRole = async (roleId) => {
 
 // ── Department Queries ───────────────────────────────────────────────────────────
 
-const findDepartmentById = (id) =>
-  Department.findById(id).populate('headOfDepartment', 'fullName employeeId position').lean();
+const normalizeDepartment = (dept) => {
+  if (!dept) return dept;
+  const plain = typeof dept.toObject === 'function' ? dept.toObject() : { ...dept };
+  if (plain._id) plain._id = String(plain._id);
+  if (plain.headOfDepartment && typeof plain.headOfDepartment === 'object' && plain.headOfDepartment._id) {
+    plain.headOfDepartment = {
+      ...plain.headOfDepartment,
+      _id: String(plain.headOfDepartment._id),
+    };
+  } else if (plain.headOfDepartment) {
+    plain.headOfDepartment = String(plain.headOfDepartment);
+  }
+  return plain;
+};
+
+const findDepartmentById = async (id) => {
+  const dept = await Department.findById(id).populate('headOfDepartment', 'fullName employeeId position').lean();
+  return normalizeDepartment(dept);
+};
 
 const findDepartmentByName = (name) => Department.findOne({ name }).lean();
 
 const findDepartmentByCode = (code) => Department.findOne({ code: code.toUpperCase() }).lean();
 
 /** Active departments only (operational listing). */
-const listDepartments = () =>
-  Department.find({ status: 'Active' })
+const listDepartments = async () => {
+  const depts = await Department.find({ status: 'Active' })
     .populate('headOfDepartment', 'fullName employeeId position')
     .lean();
+  return depts.map(normalizeDepartment);
+};
 
 /** All departments including inactive — for admin management. */
-const listAllDepartments = () =>
-  Department.find({})
+const listAllDepartments = async () => {
+  const depts = await Department.find({})
     .populate('headOfDepartment', 'fullName employeeId position')
     .lean();
+  return depts.map(normalizeDepartment);
+};
 
-const createDepartment = (data) => Department.create(data);
+const createDepartment = async (data) => {
+  const created = await Department.create(data);
+  return normalizeDepartment(created);
+};
 
-const updateDepartment = (id, data) =>
-  Department.findByIdAndUpdate(id, data, { returnDocument: 'after', runValidators: true })
+const updateDepartment = async (id, data) => {
+  const updated = await Department.findByIdAndUpdate(id, data, { returnDocument: 'after', runValidators: true })
     .populate('headOfDepartment', 'fullName employeeId position')
     .lean();
+  return normalizeDepartment(updated);
+};
 
 /** Soft-delete: marks department Inactive. Never hard-deletes. */
-const softDeleteDepartment = (id) =>
-  Department.findByIdAndUpdate(id, { status: 'Inactive' }, { returnDocument: 'after' }).lean();
+const softDeleteDepartment = async (id) => {
+  const updated = await Department.findByIdAndUpdate(id, { status: 'Inactive' }, { returnDocument: 'after' }).lean();
+  return normalizeDepartment(updated);
+};
 
 // ── Settings Queries ─────────────────────────────────────────────────────────────
 

@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { appointmentAPI } from '../services/appointmentAPI';
+import { extractEntityId } from '../utils/patientFormatters';
+import { toLocalDateInputValue } from '../utils/dateFormatting';
 
 /**
  * useAppointments hook — manages appointment query state, filters, pagination, and refresh.
@@ -46,11 +48,11 @@ export const useAppointments = (initialFilters = {}) => {
       };
 
       if (activeFilters.date) cleanParams.date = activeFilters.date;
-      if (activeFilters.departmentId) cleanParams.departmentId = activeFilters.departmentId;
-      if (activeFilters.doctorId) cleanParams.doctorId = activeFilters.doctorId;
+      if (activeFilters.departmentId) cleanParams.departmentId = extractEntityId(activeFilters.departmentId);
+      if (activeFilters.doctorId) cleanParams.doctorId = extractEntityId(activeFilters.doctorId);
       if (activeFilters.status) cleanParams.status = activeFilters.status;
       if (activeFilters.appointmentType) cleanParams.appointmentType = activeFilters.appointmentType;
-      if (activeFilters.patientId) cleanParams.patientId = activeFilters.patientId;
+      if (activeFilters.patientId) cleanParams.patientId = extractEntityId(activeFilters.patientId);
 
       const res = await appointmentAPI.getAll(cleanParams);
       const data = res.data?.data || res.data || {};
@@ -79,10 +81,15 @@ export const useAppointments = (initialFilters = {}) => {
   }, [fetchAppointments]);
 
   const updateFilter = useCallback((key, value) => {
+    const normalizedValue =
+      key === 'departmentId' || key === 'doctorId' || key === 'patientId'
+        ? extractEntityId(value)
+        : value;
+
     setFilters((prev) => {
-      const next = { ...prev, [key]: value };
+      const next = { ...prev, [key]: normalizedValue };
       // If department changed, reset doctor selection
-      if (key === 'departmentId' && value !== prev.departmentId) {
+      if (key === 'departmentId' && normalizedValue !== prev.departmentId) {
         next.doctorId = '';
       }
       return next;
@@ -92,7 +99,7 @@ export const useAppointments = (initialFilters = {}) => {
 
   const resetFilters = useCallback(() => {
     setFilters({
-      date: new Date().toISOString().split('T')[0],
+      date: toLocalDateInputValue(),
       departmentId: '',
       doctorId: '',
       status: '',

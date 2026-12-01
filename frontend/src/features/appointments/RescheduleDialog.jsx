@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Md3Button, Md3DatePicker } from '../../components/md3/Md3FormComponents';
 import { Icon } from '../../components/md3/Md3Widgets';
 import { useAppointmentAvailability } from '../../hooks/useAppointmentAvailability';
+import { extractEntityId, formatSafeDate } from '../../utils/patientFormatters';
+import { getLocalDateWithOffset } from '../../utils/dateFormatting';
 import AvailabilitySelector from './AvailabilitySelector';
 import './AppointmentDashboard.css';
 
@@ -17,28 +19,36 @@ export const RescheduleDialog = ({
   loading = false,
   error = null,
 }) => {
-  if (!isOpen || !appointment) return null;
+  const doctorId = extractEntityId(appointment?.doctorId);
+  const departmentId = extractEntityId(appointment?.departmentId);
+  const appointmentId = extractEntityId(appointment);
 
-  const doctorId = appointment.doctorId?._id || appointment.doctorId;
-  const departmentId = appointment.departmentId?._id || appointment.departmentId;
-
-  const [newDate, setNewDate] = useState(() => {
-    // Tomorrow by default
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    return tomorrow.toISOString().split('T')[0];
-  });
-
+  const [newDate, setNewDate] = useState(() => getLocalDateWithOffset(1));
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [reason, setReason] = useState('');
   const [localError, setLocalError] = useState('');
+
+  useEffect(() => {
+    if (isOpen && appointment) {
+      setNewDate(getLocalDateWithOffset(1));
+      setSelectedSlot(null);
+      setReason('');
+      setLocalError('');
+    }
+  }, [isOpen, appointmentId]);
 
   const {
     slots,
     loading: slotsLoading,
     error: slotsError,
     hasConfiguredSchedule,
-  } = useAppointmentAvailability(doctorId, departmentId, newDate);
+  } = useAppointmentAvailability(
+    isOpen ? doctorId : '',
+    isOpen ? departmentId : '',
+    isOpen ? newDate : ''
+  );
+
+  if (!isOpen || !appointment) return null;
 
   const handleReschedule = async (e) => {
     e.preventDefault();
@@ -53,7 +63,7 @@ export const RescheduleDialog = ({
 
     setLocalError('');
     try {
-      await onConfirm(appointment._id, {
+      await onConfirm(appointmentId, {
         appointmentDate: newDate,
         startTime: selectedSlot.startTime,
         endTime: selectedSlot.endTime,
@@ -61,12 +71,11 @@ export const RescheduleDialog = ({
       });
       onClose();
     } catch (err) {
-      // Handled by parent hook
+      // Handled by parent hook / error prop
     }
   };
 
   const patient = appointment.patientId || {};
-  const doctor = appointment.doctorId || {};
 
   return createPortal(
     <div className="appt-modal-backdrop" onClick={onClose}>
@@ -79,7 +88,7 @@ export const RescheduleDialog = ({
             <div>
               <h3 className="appt-modal-title">Reschedule Appointment</h3>
               <p className="appt-modal-subtitle">
-                Patient: <strong>{patient.firstName} {patient.lastName}</strong> | Current: {appointment.startTime} ({new Date(appointment.appointmentDate).toLocaleDateString()})
+                Patient: <strong>{patient.firstName} {patient.lastName}</strong> | Current: {appointment.startTime} ({formatSafeDate(appointment.appointmentDate)})
               </p>
             </div>
           </div>

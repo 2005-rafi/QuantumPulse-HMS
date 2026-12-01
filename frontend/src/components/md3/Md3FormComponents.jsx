@@ -167,6 +167,23 @@ const extractNodeText = (node) => {
 };
 
 // Helper to parse children or options into a flat array of group headers and selectable items
+const isEmptySelectValue = (val) => val === '' || val === null || val === undefined;
+
+const selectValuesMatch = (a, b) => {
+  if (isEmptySelectValue(a) && isEmptySelectValue(b)) return true;
+  if (isEmptySelectValue(a) || isEmptySelectValue(b)) return false;
+  if (typeof a === 'object' || typeof b === 'object') {
+    return a === b;
+  }
+  return String(a) === String(b);
+};
+
+const toSelectKeyToken = (val) => {
+  if (isEmptySelectValue(val)) return 'empty';
+  if (typeof val === 'object') return 'obj';
+  return String(val);
+};
+
 const parseSelectItems = (children, options) => {
   const items = [];
 
@@ -199,7 +216,7 @@ const parseSelectItems = (children, options) => {
       if (child.type === 'option' || (child.props && ('value' in child.props || 'children' in child.props))) {
         const optVal = child.props.value !== undefined ? child.props.value : '';
         const rawChildren = child.props.children;
-        const textLabel = extractNodeText(rawChildren) || String(optVal);
+        const textLabel = extractNodeText(rawChildren) || (typeof optVal === 'object' ? '' : String(optVal));
 
         items.push({
           isGroupHeader: false,
@@ -207,7 +224,7 @@ const parseSelectItems = (children, options) => {
           label: textLabel,
           disabled: !!child.props.disabled,
           group: currentGroup,
-          key: `opt-${optVal}-${items.length}`,
+          key: `opt-${toSelectKeyToken(optVal)}-${items.length}`,
         });
         return;
       }
@@ -248,17 +265,17 @@ const parseSelectItems = (children, options) => {
               label: String(subLabel),
               disabled: !!subOpt.disabled,
               group: opt.group,
-              key: `opt-${subVal}-${idx}-${subIdx}`,
+              key: `opt-${toSelectKeyToken(subVal)}-${idx}-${subIdx}`,
             });
           });
         } else {
           items.push({
             isGroupHeader: !!opt.isGroupHeader,
             value: opt.value !== undefined ? opt.value : '',
-            label: String(opt.label ?? opt.value ?? ''),
+            label: String(opt.label ?? (typeof opt.value === 'object' ? '' : (opt.value ?? ''))),
             disabled: !!opt.disabled,
             group: opt.group || null,
-            key: opt.key || `opt-${opt.value}-${idx}`,
+            key: opt.key || `opt-${toSelectKeyToken(opt.value)}-${idx}`,
           });
         }
       }
@@ -276,6 +293,7 @@ export const Md3Select = ({
   onChange,
   options,
   children,
+  placeholder = '',
   error,
   disabled,
   leadingIcon,
@@ -290,12 +308,23 @@ export const Md3Select = ({
   const containerRef = React.useRef(null);
   const menuRef = React.useRef(null);
   const searchInputRef = React.useRef(null);
-  
+  const closeTimerRef = React.useRef(null);
+  const focusTimerRef = React.useRef(null);
+
   const [listStyle, setListStyle] = React.useState({});
 
+  React.useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+    };
+  }, []);
+
   const handleClose = React.useCallback(() => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
     setIsClosing(true);
-    setTimeout(() => {
+    closeTimerRef.current = setTimeout(() => {
+      closeTimerRef.current = null;
       setIsOpen(false);
       setIsClosing(false);
       setFocusedIndex(-1);
@@ -306,26 +335,34 @@ export const Md3Select = ({
   const updatePosition = React.useCallback(() => {
     if (!containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
-    const viewportHeight = window.innerHeight;
-    const viewportWidth = window.innerWidth;
+    const vv = window.visualViewport;
+    const viewportHeight = vv ? vv.height : window.innerHeight;
+    const viewportWidth = vv ? vv.width : window.innerWidth;
+    const offsetTop = vv ? vv.offsetTop : 0;
+
+    // Keep menu open if user is actively typing in mobile search input while virtual keyboard resizes viewport
+    const isSearchFocused =
+      menuRef.current && document.activeElement && menuRef.current.contains(document.activeElement);
 
     // If anchor is scrolled completely off-screen, close menu
-    if (rect.bottom < -60 || rect.top > viewportHeight + 60) {
+    if (!isSearchFocused && (rect.bottom < -60 || rect.top > offsetTop + viewportHeight + 60)) {
       if (isOpen && !isClosing) handleClose();
       return;
     }
 
     const safeMargin = 12;
-    const spaceBelow = viewportHeight - rect.bottom - safeMargin;
-    const spaceAbove = rect.top - safeMargin;
+    const visibleTop = offsetTop + safeMargin;
+    const visibleBottom = offsetTop + viewportHeight - safeMargin;
+    const spaceBelow = Math.max(0, visibleBottom - rect.bottom);
+    const spaceAbove = Math.max(0, rect.top - visibleTop);
     const minComfortableHeight = 220; // Height required for search input + options
     const targetMaxHeight = 320;
 
     // Flip to top if insufficient space below and more space above
     const placeAbove = spaceBelow < minComfortableHeight && spaceAbove > spaceBelow;
     const availableSpace = placeAbove ? spaceAbove : spaceBelow;
-    const computedMaxHeight = Math.max(140, Math.min(targetMaxHeight, availableSpace));
-    const computedListMaxHeight = Math.max(60, computedMaxHeight - 56); // Space remaining for options list
+    const computedMaxHeight = Math.max(120, Math.min(targetMaxHeight, availableSpace));
+    const computedListMaxHeight = Math.max(56, computedMaxHeight - 56); // Space remaining for options list
 
     // Horizontal positioning and screen edge clamping
     let width = Math.max(rect.width, 220);
@@ -342,9 +379,10 @@ export const Md3Select = ({
     }
 
     if (placeAbove) {
+      const bottomOffset = Math.max(safeMargin, window.innerHeight - rect.top + 4);
       setMenuStyle({
         position: 'fixed',
-        bottom: `${Math.max(safeMargin, viewportHeight - rect.top + 4)}px`,
+        bottom: `${bottomOffset}px`,
         top: 'auto',
         left: `${left}px`,
         width: `${width}px`,
@@ -353,9 +391,13 @@ export const Md3Select = ({
         transformOrigin: 'bottom',
       });
     } else {
+      const clampedTop = Math.max(
+        visibleTop,
+        Math.min(visibleBottom - computedMaxHeight, rect.bottom + 4)
+      );
       setMenuStyle({
         position: 'fixed',
-        top: `${Math.min(viewportHeight - safeMargin - computedMaxHeight, rect.bottom + 4)}px`,
+        top: `${clampedTop}px`,
         bottom: 'auto',
         left: `${left}px`,
         width: `${width}px`,
@@ -371,27 +413,52 @@ export const Md3Select = ({
     });
   }, [isOpen, isClosing, handleClose]);
 
-  // Sync position on open, scroll, or window resize
+  // Sync position on open, external scroll, or window/visualViewport resize
   React.useEffect(() => {
     if (isOpen) {
       updatePosition();
-      window.addEventListener('scroll', updatePosition, true);
+      const handleScroll = (event) => {
+        if (menuRef.current && event?.target instanceof Node && menuRef.current.contains(event.target)) {
+          return;
+        }
+        updatePosition();
+      };
+      window.addEventListener('scroll', handleScroll, true);
       window.addEventListener('resize', updatePosition);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', updatePosition);
+        window.visualViewport.addEventListener('scroll', updatePosition);
+      }
       return () => {
-        window.removeEventListener('scroll', updatePosition, true);
+        window.removeEventListener('scroll', handleScroll, true);
         window.removeEventListener('resize', updatePosition);
+        if (window.visualViewport) {
+          window.visualViewport.removeEventListener('resize', updatePosition);
+          window.visualViewport.removeEventListener('scroll', updatePosition);
+        }
       };
     }
   }, [isOpen, updatePosition]);
 
-  // Reset search term when dropdown closes & focus input on open
+  // Reset search term when dropdown closes & focus search input on fine-pointer desktops
   React.useEffect(() => {
+    if (focusTimerRef.current) {
+      clearTimeout(focusTimerRef.current);
+      focusTimerRef.current = null;
+    }
     if (!isOpen) {
       setSearchTerm('');
     } else {
-      setTimeout(() => {
-        if (searchInputRef.current) searchInputRef.current.focus();
-      }, 50);
+      const isFinePointer =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(pointer: fine)').matches;
+      if (isFinePointer) {
+        focusTimerRef.current = setTimeout(() => {
+          focusTimerRef.current = null;
+          if (searchInputRef.current) searchInputRef.current.focus();
+        }, 50);
+      }
     }
   }, [isOpen]);
   
@@ -446,17 +513,14 @@ export const Md3Select = ({
   }, [parsedItems, searchTerm]);
 
   // Determine matching option and display label
-  const hasValue = value !== '' && value !== null && value !== undefined;
-  const selectedOption = selectableOptions.find(opt => {
-    if (hasValue) {
-      return String(opt.value) === String(value);
-    }
-    return opt.value === '' || opt.value === null || opt.value === undefined;
-  });
+  const hasValue = !isEmptySelectValue(value);
+  const selectedOption = selectableOptions.find(opt => selectValuesMatch(opt.value, value));
 
   const selectedLabel = selectedOption ? selectedOption.label : '';
-  // Only consider filled if we have a non-empty value or if the selected option value is not empty
+  // Floating-label inputs only treat non-empty values as filled (to avoid overlapping resting label)
   const isFilled = hasValue && selectedLabel !== '';
+  const displayText = isFilled ? selectedLabel : (!label ? (selectedLabel || placeholder || '') : '');
+  const isShowingPlaceholder = !isFilled && !selectedLabel && !!placeholder && !label;
 
   const getNextSelectableIndex = (items, currentIndex, direction) => {
     let next = currentIndex + direction;
@@ -471,12 +535,17 @@ export const Md3Select = ({
 
   const toggleOpen = () => {
     if (disabled) return;
-    if (isOpen) {
+    if (isOpen && !isClosing) {
       handleClose();
     } else {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+      setIsClosing(false);
       updatePosition();
       setIsOpen(true);
-      const currentIndex = filteredOptions.findIndex(o => !o.isGroupHeader && String(o.value) === String(value));
+      const currentIndex = filteredOptions.findIndex(o => !o.isGroupHeader && selectValuesMatch(o.value, value));
       if (currentIndex >= 0) {
         setFocusedIndex(currentIndex);
       } else {
@@ -562,7 +631,12 @@ export const Md3Select = ({
           aria-invalid={!!error}
           onKeyDown={handleKeyDown}
         >
-          <span className="md3-select-display-text">{isFilled ? selectedLabel : ''}</span>
+          <span
+            className={`md3-select-display-text ${isShowingPlaceholder ? 'is-placeholder' : ''}`}
+            style={isShowingPlaceholder ? { color: 'var(--md-sys-color-on-surface-variant)' } : undefined}
+          >
+            {displayText}
+          </span>
         </div>
         {label && <label htmlFor={id} className={`md3-field-label md3-select-label ${isOpen || isFilled ? 'is-floating' : ''}`}>{label}</label>}
         {leadingIcon && (
@@ -619,15 +693,15 @@ export const Md3Select = ({
                   </li>
                 ) : (
                   <li 
-                    key={opt.key || `opt-${opt.value}-${index}`}
-                    className={`md3-select-dropdown-item ${String(opt.value) === String(value) ? 'is-selected' : ''} ${opt.disabled ? 'is-disabled' : ''} ${focusedIndex === index ? 'is-focused' : ''}`}
+                    key={opt.key || `opt-${toSelectKeyToken(opt.value)}-${index}`}
+                    className={`md3-select-dropdown-item ${selectValuesMatch(opt.value, value) ? 'is-selected' : ''} ${opt.disabled ? 'is-disabled' : ''} ${focusedIndex === index ? 'is-focused' : ''}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       if (!opt.disabled) handleSelect(opt.value);
                     }}
                     onMouseEnter={() => !opt.disabled && setFocusedIndex(index)}
                     role="option"
-                    aria-selected={String(opt.value) === String(value)}
+                    aria-selected={selectValuesMatch(opt.value, value)}
                   >
                     {opt.label}
                   </li>

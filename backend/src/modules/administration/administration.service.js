@@ -45,10 +45,38 @@ const getDepartmentById = async (id) => {
 };
 
 /** Active departments — used by all modules that need to display dept options. */
-const listDepartments = () => cacheService.wrap('ref:departments:active', 600, () => repo.listDepartments());
+const listDepartments = async () => {
+  const departments = await cacheService.wrap('ref:departments:active', 600, () => repo.listDepartments());
+  return Array.isArray(departments)
+    ? departments.map((dept) => ({
+        ...dept,
+        _id: dept._id ? String(dept._id) : dept._id,
+        headOfDepartment:
+          dept.headOfDepartment && typeof dept.headOfDepartment === 'object' && dept.headOfDepartment._id
+            ? { ...dept.headOfDepartment, _id: String(dept.headOfDepartment._id) }
+            : dept.headOfDepartment
+              ? String(dept.headOfDepartment)
+              : null,
+      }))
+    : departments;
+};
 
 /** All departments including inactive — for admin management view. */
-const listAllDepartments = () => cacheService.wrap('ref:departments:all', 600, () => repo.listAllDepartments());
+const listAllDepartments = async () => {
+  const departments = await cacheService.wrap('ref:departments:all', 600, () => repo.listAllDepartments());
+  return Array.isArray(departments)
+    ? departments.map((dept) => ({
+        ...dept,
+        _id: dept._id ? String(dept._id) : dept._id,
+        headOfDepartment:
+          dept.headOfDepartment && typeof dept.headOfDepartment === 'object' && dept.headOfDepartment._id
+            ? { ...dept.headOfDepartment, _id: String(dept.headOfDepartment._id) }
+            : dept.headOfDepartment
+              ? String(dept.headOfDepartment)
+              : null,
+      }))
+    : departments;
+};
 
 /**
  * Create a new department.
