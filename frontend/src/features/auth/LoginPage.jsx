@@ -149,25 +149,28 @@ export const LoginPage = () => {
     return undefined;
   };
 
-  const renderFeatureMarquee = (compact = false) => (
+  const topFeatures = HMS_KEY_FEATURES.slice(0, 5);
+  const bottomFeatures = HMS_KEY_FEATURES.slice(5, 10);
+
+  const renderFeatureMarquee = (items, reverse = false, label = 'Hospital Key Features') => (
     <div
-      className={`qc-feature-marquee ${compact ? 'is-compact' : ''}`}
-      aria-label="Hospital Management System Key Features"
+      className={`qc-feature-marquee ${reverse ? 'is-reverse' : ''}`}
+      aria-label={label}
     >
       <div className="qc-marquee-track">
-        {[...HMS_KEY_FEATURES, ...HMS_KEY_FEATURES].map((feat, idx) => (
+        {[...items, ...items].map((feat, idx) => (
           <div
             key={`${feat.title}-${idx}`}
             className="qc-feature-pill"
             title={feat.desc}
-            aria-hidden={idx >= HMS_KEY_FEATURES.length}
+            aria-hidden={idx >= items.length}
           >
             <span className="material-symbols-rounded qc-feature-pill-icon" aria-hidden="true">
               {feat.icon}
             </span>
             <div className="qc-feature-pill-text">
               <span className="qc-feature-pill-title">{feat.title}</span>
-              {!compact && <span className="qc-feature-pill-desc">{feat.desc}</span>}
+              <span className="qc-feature-pill-desc">{feat.desc}</span>
             </div>
           </div>
         ))}
@@ -177,7 +180,7 @@ export const LoginPage = () => {
 
   return (
     <div className="qc-split-viewport">
-      {/* ─── LEFT COLUMN (50% SCREEN): VISUAL SHOWCASE & 10 KEY FEATURES ─── */}
+      {/* ─── LEFT COLUMN (50% SCREEN): CLEAN VISUAL SHOWCASE ─── */}
       <section className="qc-split-visual-col" aria-label="Hospital Environment Showcase">
         {/* Animated Background Slides */}
         <div className="qc-slides-viewport" aria-hidden="true">
@@ -199,7 +202,7 @@ export const LoginPage = () => {
           </div>
         </div>
 
-        {/* Bottom Glass Spotlight + 10-Feature Marquee */}
+        {/* Bottom Glass Spotlight */}
         <div className="qc-visual-content-overlay">
           <div key={bgIndex} className="qc-visual-glass-card">
             <h2 className="qc-visual-quote-title">{currentSlide.title}</h2>
@@ -220,19 +223,15 @@ export const LoginPage = () => {
               ))}
             </div>
           </div>
-
-          <div className="qc-marquee-section">
-            <div className="qc-marquee-header">
-              <span className="qc-marquee-kicker">PLATFORM CAPABILITIES</span>
-              <span className="qc-marquee-hint">Hover to pause</span>
-            </div>
-            {renderFeatureMarquee(false)}
-          </div>
         </div>
       </section>
 
-      {/* ─── RIGHT COLUMN (50% SCREEN): THEMED AUTHENTICATION SURFACE ─── */}
+      {/* ─── RIGHT COLUMN (50% SCREEN): TOP MARQUEE + LOGIN CARD + BOTTOM MARQUEE ─── */}
       <section className="qc-split-form-col" aria-labelledby="qc-welcome-heading">
+        <div className="qc-right-marquee-band qc-right-marquee-top">
+          {renderFeatureMarquee(topFeatures, false, 'Core Patient & Ward Features')}
+        </div>
+
         <div className="qc-form-container">
           {/* Top Branding Header */}
           <header className="qc-form-header">
@@ -386,11 +385,10 @@ export const LoginPage = () => {
               </button>
             </form>
           </main>
+        </div>
 
-          {/* Mobile/Tablet Compact Feature Strip (hidden on desktop) */}
-          <div className="qc-mobile-marquee-wrap">
-            {renderFeatureMarquee(true)}
-          </div>
+        <div className="qc-right-marquee-band qc-right-marquee-bottom">
+          {renderFeatureMarquee(bottomFeatures, true, 'Clinical, Lab, Pharmacy & Billing Features')}
         </div>
       </section>
     </div>
