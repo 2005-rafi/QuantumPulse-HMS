@@ -95,9 +95,11 @@ class BillController {
 
   // Analytics
   getAnalyticsSummary = catchAsync(async (req, res) => {
-    const { from, to } = req.query;
-    if (!from || !to) return sendError(res, 'VALIDATION_001', 'from and to dates are required', null, 400);
-    const data = await billingService.getAnalyticsSummary(from, to);
+    const toDate = req.query.to ? new Date(req.query.to) : new Date();
+    const fromDate = req.query.from
+      ? new Date(req.query.from)
+      : new Date(toDate.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const data = await billingService.getAnalyticsSummary(fromDate, toDate);
     return success(res, data);
   });
 

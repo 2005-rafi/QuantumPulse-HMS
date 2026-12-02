@@ -182,10 +182,21 @@ class BillingService {
       if (!bill) throw new AppError('NOT_FOUND', 'Bill not found');
       if (bill.status === BILL_STATUS.CANCELLED) throw new AppError('BUSINESS_002', 'Cannot record payment on a cancelled bill');
 
+      // Idempotent retry guard: if a non-empty transaction reference already exists with same amount, return existing bill
+      const ref = (paymentData.reference || '').trim();
+      if (ref && Array.isArray(bill.payments)) {
+        const duplicateRef = bill.payments.find(
+          (p) => (p.reference || '').trim() === ref && Number(p.amount) === Number(paymentData.amount)
+        );
+        if (duplicateRef) {
+          return bill;
+        }
+      }
+
       const payment = {
         amount: paymentData.amount,
         method: paymentData.method,
-        reference: paymentData.reference || '',
+        reference: ref,
         recordedBy: staffId,
         recordedAt: new Date(),
       };
@@ -232,6 +243,10 @@ class BillingService {
     return withTransaction(async (session) => {
       const bill = await billRepository.findById(billId, { session });
       if (!bill) throw new AppError('NOT_FOUND', 'Bill not found');
+      // Idempotent retry: already finalized bill returns cleanly
+      if (bill.status === BILL_STATUS.FINALIZED) {
+        return bill;
+      }
       if (bill.status !== BILL_STATUS.OPEN) {
         throw new AppError('BUSINESS_002', `Bill is already ${bill.status}`);
       }
@@ -404,26 +419,31 @@ class BillingService {
       const visit = await Visit.findById(visitId);
       if (!visit) throw new AppError('NOT_FOUND', 'Visit not found');
       const billNumber = await billRepository.generateBillNumber();
-      await billRepository.create({
-        billNumber,
-        visitId,
-        patientId: visit.patientId,
-        visitType: visit.visitType || 'OPD',
-        serviceDate: new Date(),
-        departmentId: visit.departmentId || null,
-        lineItems: [],
-        payments: [],
-        adjustments: [],
-        billedAmount: 0,
-        discountAmount: 0,
-        collectedAmount: 0,
-        advanceCollected: 0,
-        adjustedAmount: 0,
-        outstandingAmount: 0,
-        status: BILL_STATUS.OPEN,
-        generatedBy: staffId,
-        issuingArea,
-      });
+      try {
+        await billRepository.create({
+          billNumber,
+          visitId,
+          patientId: visit.patientId,
+          visitType: visit.visitType || 'OPD',
+          serviceDate: new Date(),
+          departmentId: visit.departmentId || null,
+          lineItems: [],
+          payments: [],
+          adjustments: [],
+          billedAmount: 0,
+          discountAmount: 0,
+          collectedAmount: 0,
+          advanceCollected: 0,
+          adjustedAmount: 0,
+          outstandingAmount: 0,
+          status: BILL_STATUS.OPEN,
+          generatedBy: staffId,
+          issuingArea,
+        });
+      } catch (err) {
+        // Idempotent concurrency guard on duplicate key
+        if (err.code !== 11000) throw err;
+      }
       bill = await billRepository.findByVisitId(visitId);
     }
     return bill;
@@ -441,30 +461,35 @@ class BillingService {
 
     if (!bill) {
       const billNumber = await billRepository.generateBillNumber();
-      const newBill = await billRepository.create({
-        billNumber,
-        admissionId: admission._id,
-        patientId: admission.patientId,
-        visitType: 'IPD',
-        serviceDate: admission.admissionDate || new Date(),
-        departmentId: admission.admittingDepartmentId || null,
-        lineItems: [],
-        payments: [],
-        adjustments: [],
-        billedAmount: 0,
-        discountAmount: 0,
-        collectedAmount: 0,
-        advanceCollected: 0,
-        adjustedAmount: 0,
-        outstandingAmount: 0,
-        status: BILL_STATUS.OPEN,
-        generatedBy: staffId,
-        issuingArea,
-      });
+      try {
+        const newBill = await billRepository.create({
+          billNumber,
+          admissionId: admission._id,
+          patientId: admission.patientId,
+          visitType: 'IPD',
+          serviceDate: admission.admissionDate || new Date(),
+          departmentId: admission.admittingDepartmentId || null,
+          lineItems: [],
+          payments: [],
+          adjustments: [],
+          billedAmount: 0,
+          discountAmount: 0,
+          collectedAmount: 0,
+          advanceCollected: 0,
+          adjustedAmount: 0,
+          outstandingAmount: 0,
+          status: BILL_STATUS.OPEN,
+          generatedBy: staffId,
+          issuingArea,
+        });
 
-      admission.billId = newBill._id;
-      await admission.save();
-      bill = await billRepository.findById(newBill._id);
+        admission.billId = newBill._id;
+        await admission.save();
+        bill = await billRepository.findById(newBill._id);
+      } catch (err) {
+        if (err.code !== 11000) throw err;
+        bill = await billRepository.findByAdmissionId(admissionId);
+      }
     }
 
     // Synchronize live bed occupancy charges and advance payments for active open inpatient bills

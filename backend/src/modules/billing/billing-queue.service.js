@@ -8,6 +8,7 @@ const Visit = require('../visits/visit.model');
 const IPDAdmission = require('../ipd/admission/ipd-admission.model');
 const Bill = require('./bill.model');
 const ipdBillingService = require('../ipd/billing/ipd-billing.service');
+const patientRepository = require('../patient/patient.repository');
 
 class BillingQueueService {
   /**
@@ -31,10 +32,10 @@ class BillingQueueService {
       };
 
       const rawVisits = await Visit.find(opdQuery)
-        .select('tokenString tokenNumber status stage reasonForVisit visitType metadata labOrders pharmacyWork surgicalDetails ipdAdmissionAdvice disposition patientId departmentId doctorId createdAt updatedAt phlebotomyDispatchedAt')
-        .populate('patientId', 'firstName lastName mrn phoneNumber phone gender age dateOfBirth')
+        .select('tokenString tokenNumber status stage reasonForVisit visitType metadata labOrders pharmacyWork surgicalDetails ipdAdmissionAdvice disposition patientId departmentId consultation.doctorId createdAt updatedAt phlebotomyDispatchedAt')
+        .populate('patientId', 'firstName lastName mrn phone gender dob')
         .populate('departmentId', 'name code')
-        .populate('doctorId', 'firstName lastName employeeId position')
+        .populate('consultation.doctorId', 'fullName firstName lastName employeeId position')
         .sort({ phlebotomyDispatchedAt: -1, updatedAt: -1, createdAt: -1 })
         .limit(200)
         .lean();
@@ -51,6 +52,8 @@ class BillingQueueService {
       opdItems = rawVisits.map((v) => {
         const b = billMap.get(String(v._id));
         const tag = this._resolveOpdTag(v);
+        const decryptedPatient = v.patientId ? patientRepository.decryptPatient(v.patientId) : null;
+        const attendingDoctor = v.consultation?.doctorId || null;
 
         return {
           _id: v._id,
@@ -64,9 +67,9 @@ class BillingQueueService {
           isDischargePending: false,
           registeredAt: v.createdAt,
           updatedAt: v.updatedAt || v.phlebotomyDispatchedAt || v.createdAt,
-          patientId: v.patientId,
+          patientId: decryptedPatient,
           departmentId: v.departmentId,
-          doctorId: v.doctorId,
+          doctorId: attendingDoctor,
           tag,
           financialSummary: {
             totalGrossBilled: b?.billedAmount || 0,
@@ -77,7 +80,7 @@ class BillingQueueService {
             billNumber: b?.billNumber || null,
           },
           billId: b?._id || null,
-          searchIndex: `${v.tokenString || ''} ${v.patientId?.mrn || ''} ${v.patientId?.firstName || ''} ${v.patientId?.lastName || ''} ${v.patientId?.phone || v.patientId?.phoneNumber || ''} ${v.departmentId?.name || ''}`.toLowerCase(),
+          searchIndex: `${v.tokenString || ''} ${decryptedPatient?.mrn || ''} ${decryptedPatient?.firstName || ''} ${decryptedPatient?.lastName || ''} ${decryptedPatient?.phone || ''} ${v.departmentId?.name || ''}`.toLowerCase(),
         };
       });
     }
