@@ -258,72 +258,13 @@
   color: var(--qc-primary);
 }
 
-/* Options Bar: Remember Me & Need Assistance */
-.qc-options-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0.1rem 0;
-}
-
-.qc-remember-label {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  cursor: pointer;
-  user-select: none;
-}
-
-.qc-native-checkbox {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.qc-custom-checkbox {
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  border: 2px solid var(--qc-outline);
-  background-color: var(--qc-surface-container-lowest);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--qc-on-primary);
-  transition: all 0.15s ease;
-}
-
-.qc-native-checkbox:checked + .qc-custom-checkbox {
-  background-color: var(--qc-primary);
-  border-color: var(--qc-primary);
-}
-
-.qc-custom-checkbox svg {
-  width: 12px;
-  height: 12px;
-}
-
-.qc-remember-text {
-  font-size: 0.86rem;
-  color: var(--qc-on-surface);
-  font-weight: 500;
-}
-
-.qc-assist-btn {
-  background: none;
-  border: none;
-  padding: 0;
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: var(--qc-primary);
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  transition: opacity 0.2s ease;
-}
-
-.qc-assist-btn:hover {
-  opacity: 0.8;
+/* Subtle Footer Note */
+.qc-auth-footer-note {
+  margin: 0.25rem 0 0;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--qc-on-surface-variant);
+  line-height: 1.4;
 }
 
 /* Primary Sign In Button */

@@ -21,8 +21,6 @@ const ROLE_ROUTES = {
   Billing: '/dashboard/billing',
 };
 
-const REMEMBER_STORAGE_KEY = 'hms_saved_username';
-
 /**
  * Custom Hook: useWorkstationAuth
  * 
@@ -30,35 +28,22 @@ const REMEMBER_STORAGE_KEY = 'hms_saved_username';
  * - On-Submit Error Validation: Errors are displayed ONLY when the submit button is pressed.
  * - Non-Intrusive Typing: Tapping or typing does NOT trigger premature red error states.
  * - Reactive Error Clearing: Once an error is shown after submission, typing a valid value clears it.
- * - Toast-Driven Notifications: Global notices & IT assistance rendered via Toast instead of cluttering UI.
+ * - Convenience Helpers: Caps Lock detection on password entry and toast-driven error feedback.
  */
 export const useWorkstationAuth = () => {
   const { login } = useAuth();
-  const { showWarning, showError, showInfo } = useToast() || {};
+  const { showWarning, showError } = useToast() || {};
   const navigate = useNavigate();
 
   const [form, setForm] = useState({ username: '', password: '' });
-  const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [capsLockOn, setCapsLockOn] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [failedAttempts, setFailedAttempts] = useState(0);
   const [lockoutSeconds, setLockoutSeconds] = useState(0);
   const [focusedField, setFocusedField] = useState(null);
-
-  // Restore saved username if previously remembered
-  useEffect(() => {
-    try {
-      const saved = sessionStorage.getItem(REMEMBER_STORAGE_KEY) || localStorage.getItem(REMEMBER_STORAGE_KEY);
-      if (saved) {
-        setForm((prev) => ({ ...prev, username: saved }));
-        setRememberMe(true);
-      }
-    } catch {
-      // Storage access safely handled
-    }
-  }, []);
 
   // Security countdown timer for failed login attempts lockout
   useEffect(() => {
@@ -105,17 +90,15 @@ export const useWorkstationAuth = () => {
 
   const handleFieldBlur = useCallback(() => {
     setFocusedField(null);
+    setCapsLockOn(false);
   }, []);
 
-  // IT Credential Assistance trigger: Shows compact toast notice without UI layout shift
-  const handleNeedAssistance = useCallback(() => {
-    if (showInfo) {
-      showInfo(
-        'IT Credential Assistance',
-        'Password resets are restricted to protect patient records. Please contact your Department Administrator or Hospital IT at Ext. 4400.'
-      );
+  // Track Caps Lock state on password input to prevent accidental lockouts
+  const handlePasswordKeyEvent = useCallback((e) => {
+    if (typeof e?.getModifierState === 'function') {
+      setCapsLockOn(e.getModifierState('CapsLock'));
     }
-  }, [showInfo]);
+  }, []);
 
   // Form submission: Single source of truth for validation triggers
   const submitLogin = useCallback(async (e) => {
@@ -141,19 +124,6 @@ export const useWorkstationAuth = () => {
     try {
       const user = await login(form.username.trim(), form.password);
 
-      // Handle durable storage for Remember Workstation
-      try {
-        if (rememberMe) {
-          sessionStorage.setItem(REMEMBER_STORAGE_KEY, form.username.trim());
-          localStorage.setItem(REMEMBER_STORAGE_KEY, form.username.trim());
-        } else {
-          sessionStorage.removeItem(REMEMBER_STORAGE_KEY);
-          localStorage.removeItem(REMEMBER_STORAGE_KEY);
-        }
-      } catch {
-        // Storage access safely handled
-      }
-
       // Route based on clinical role
       const targetRoute = ROLE_ROUTES[user?.role] || '/dashboard';
       navigate(targetRoute, { replace: true });
@@ -172,14 +142,13 @@ export const useWorkstationAuth = () => {
     } finally {
       setIsSubmitting(false);
     }
-  }, [form, isSubmitting, lockoutSeconds, login, navigate, rememberMe, failedAttempts, showWarning, showError]);
+  }, [form, isSubmitting, lockoutSeconds, login, navigate, failedAttempts, showWarning, showError]);
 
   return {
     form,
-    rememberMe,
-    setRememberMe,
     showPassword,
     setShowPassword,
+    capsLockOn,
     isSubmitting,
     hasSubmitted,
     fieldErrors,
@@ -188,7 +157,7 @@ export const useWorkstationAuth = () => {
     handleFieldChange,
     handleFieldFocus,
     handleFieldBlur,
-    handleNeedAssistance,
+    handlePasswordKeyEvent,
     submitLogin,
   };
 };

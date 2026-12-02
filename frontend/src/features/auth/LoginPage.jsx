@@ -108,17 +108,16 @@ export const LoginPage = () => {
 
   const {
     form,
-    rememberMe,
-    setRememberMe,
     showPassword,
     setShowPassword,
+    capsLockOn,
     isSubmitting,
     fieldErrors,
     lockoutSeconds,
     handleFieldChange,
     handleFieldFocus,
     handleFieldBlur,
-    handleNeedAssistance,
+    handlePasswordKeyEvent,
     submitLogin,
   } = useWorkstationAuth();
 
@@ -142,11 +141,19 @@ export const LoginPage = () => {
   const currentSlide = BACKGROUND_IMAGES[bgIndex] || BACKGROUND_IMAGES[0];
 
   const getPasswordHelperText = () => {
-    if (!form.password || fieldErrors.password) return undefined;
-    if (form.password.length < 4) {
+    if (fieldErrors.password) return undefined;
+    if (capsLockOn) return 'Caps Lock is on';
+    if (form.password && form.password.length < 4) {
       return 'Minimum 4 characters';
     }
     return undefined;
+  };
+
+  const handleUsernameKeyDown = (e) => {
+    if (e.key === 'Enter' && form.username.trim() && !form.password) {
+      e.preventDefault();
+      document.getElementById('password')?.focus();
+    }
   };
 
   const topFeatures = HMS_KEY_FEATURES.slice(0, 5);
@@ -274,6 +281,7 @@ export const LoginPage = () => {
                   onChange={handleFieldChange}
                   onFocus={() => handleFieldFocus('username')}
                   onBlur={handleFieldBlur}
+                  onKeyDown={handleUsernameKeyDown}
                   error={fieldErrors.username}
                   disabled={isSubmitting || lockoutSeconds > 0}
                   autoComplete="username"
@@ -302,6 +310,8 @@ export const LoginPage = () => {
                   onChange={handleFieldChange}
                   onFocus={() => handleFieldFocus('password')}
                   onBlur={handleFieldBlur}
+                  onKeyDown={handlePasswordKeyEvent}
+                  onKeyUp={handlePasswordKeyEvent}
                   error={fieldErrors.password}
                   helperText={getPasswordHelperText()}
                   disabled={isSubmitting || lockoutSeconds > 0}
@@ -331,34 +341,6 @@ export const LoginPage = () => {
                 />
               </div>
 
-              {/* Options Row */}
-              <div className="qc-options-bar">
-                <label className="qc-remember-label">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="qc-native-checkbox"
-                  />
-                  <span className="qc-custom-checkbox" aria-hidden="true">
-                    {rememberMe && (
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                    )}
-                  </span>
-                  <span className="qc-remember-text">Keep me signed in</span>
-                </label>
-
-                <button
-                  type="button"
-                  className="qc-assist-btn"
-                  onClick={handleNeedAssistance}
-                >
-                  Need help signing in?
-                </button>
-              </div>
-
               {/* Submit Button */}
               <button
                 type="submit"
@@ -383,6 +365,10 @@ export const LoginPage = () => {
                   </>
                 )}
               </button>
+
+              <p className="qc-auth-footer-note">
+                Forgot your password? Contact your Department Administrator.
+              </p>
             </form>
           </main>
         </div>
