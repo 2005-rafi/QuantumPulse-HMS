@@ -5,7 +5,7 @@ import { Md3TextField } from '../../components/md3/Md3FormComponents';
 import { useWorkstationAuth } from './useWorkstationAuth';
 import './LoginPage.css';
 
-// 5 Hospital Environment Background Images from assets/background
+// 5 Hospital Environment Background Images from public/background
 const BACKGROUND_IMAGES = [
   {
     src: '/background/background-01.png',
@@ -34,16 +34,71 @@ const BACKGROUND_IMAGES = [
   },
 ];
 
+// 10 Key HMS Features in plain, non-technical language
+const HMS_KEY_FEATURES = [
+  {
+    icon: 'person_add',
+    title: 'Quick Patient Registration',
+    desc: 'Register walk-in or emergency patients in seconds with duplicate checks.',
+  },
+  {
+    icon: 'calendar_month',
+    title: 'Easy Doctor Appointments',
+    desc: 'Book, reschedule, or check in patients with zero double-booking.',
+  },
+  {
+    icon: 'confirmation_number',
+    title: 'Live Queue & Token Display',
+    desc: 'Track waiting patients from reception to triage and doctor review.',
+  },
+  {
+    icon: 'bed',
+    title: 'Smart Inpatient Bed Map',
+    desc: 'See vacant, occupied, and reserved beds across all wards at a glance.',
+  },
+  {
+    icon: 'prescriptions',
+    title: 'Digital Doctor Prescriptions',
+    desc: 'Send medicines and care orders directly to pharmacy, lab, and nurses.',
+  },
+  {
+    icon: 'health_and_safety',
+    title: 'Allergy & Medicine Safety Alerts',
+    desc: 'Automatic safety warnings before prescribing if a patient has allergies.',
+  },
+  {
+    icon: 'biotech',
+    title: 'Instant Lab Reports & Scans',
+    desc: 'Track blood tests and scans from sample pickup to verified reports.',
+  },
+  {
+    icon: 'medication',
+    title: 'Expiry-Safe Pharmacy Stock',
+    desc: 'Dispense medicines oldest-expiry-first with live low-stock alerts.',
+  },
+  {
+    icon: 'receipt_long',
+    title: 'Clear Billing & A4 Receipts',
+    desc: 'Automatic fee calculation, GST invoices, and 1-click A4 or token printing.',
+  },
+  {
+    icon: 'verified_user',
+    title: 'Strict Patient Privacy & Audit',
+    desc: 'Role-based staff access, masked phone numbers, and tamper-proof logs.',
+  },
+];
+
 const SLIDE_INTERVAL_MS = 6500;
 
 /**
  * LoginPage: Material 3 Split-Screen Clinical Workstation (50/50 Half Screen)
- * 
+ *
  * Architecture:
- * - Left 50% Pane: Surface-themed authentication surface with prominent hospital branding,
- *   warm greeting, and clean Material 3 input forms.
- * - Right 50% Pane: Cinematic cycling visual showcase with minimalist micro-copy.
- * - Mobile / Tablet (<960px): Centered single-column left-side surface view.
+ * - Left 50% Pane: Cycling hospital environment showcase, live status pill,
+ *   active glass spotlight card, and smooth infinite 10-feature marquee.
+ * - Right 50% Pane: Elevated Material 3 authentication card with prominent
+ *   hospital branding and clean input controls.
+ * - Mobile / Tablet (<960px): Focused login form + compact feature marquee strip.
  */
 export const LoginPage = () => {
   const { isDark } = useTheme();
@@ -94,9 +149,89 @@ export const LoginPage = () => {
     return undefined;
   };
 
+  const renderFeatureMarquee = (compact = false) => (
+    <div
+      className={`qc-feature-marquee ${compact ? 'is-compact' : ''}`}
+      aria-label="Hospital Management System Key Features"
+    >
+      <div className="qc-marquee-track">
+        {[...HMS_KEY_FEATURES, ...HMS_KEY_FEATURES].map((feat, idx) => (
+          <div
+            key={`${feat.title}-${idx}`}
+            className="qc-feature-pill"
+            title={feat.desc}
+            aria-hidden={idx >= HMS_KEY_FEATURES.length}
+          >
+            <span className="material-symbols-rounded qc-feature-pill-icon" aria-hidden="true">
+              {feat.icon}
+            </span>
+            <div className="qc-feature-pill-text">
+              <span className="qc-feature-pill-title">{feat.title}</span>
+              {!compact && <span className="qc-feature-pill-desc">{feat.desc}</span>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <div className="qc-split-viewport">
-      {/* ─── LEFT COLUMN (50% SCREEN): THEMED AUTHENTICATION SURFACE ─── */}
+      {/* ─── LEFT COLUMN (50% SCREEN): VISUAL SHOWCASE & 10 KEY FEATURES ─── */}
+      <section className="qc-split-visual-col" aria-label="Hospital Environment Showcase">
+        {/* Animated Background Slides */}
+        <div className="qc-slides-viewport" aria-hidden="true">
+          {BACKGROUND_IMAGES.map((item, idx) => (
+            <div
+              key={item.src}
+              className={`qc-slide-img ${idx === bgIndex ? 'is-active' : ''}`}
+              style={{ backgroundImage: `url(${item.src})` }}
+            />
+          ))}
+          <div className="qc-visual-scrim" />
+        </div>
+
+        {/* Top Live Status Pill */}
+        <div className="qc-visual-top-bar">
+          <div className="qc-live-badge">
+            <span className="qc-live-dot" aria-hidden="true" />
+            <span>24/7 Hospital Operations • Role-Secured Portal</span>
+          </div>
+        </div>
+
+        {/* Bottom Glass Spotlight + 10-Feature Marquee */}
+        <div className="qc-visual-content-overlay">
+          <div key={bgIndex} className="qc-visual-glass-card">
+            <h2 className="qc-visual-quote-title">{currentSlide.title}</h2>
+            <p className="qc-visual-quote-desc">{currentSlide.subtitle}</p>
+
+            {/* Interactive Carousel Dots */}
+            <div className="qc-dots-bar" role="tablist" aria-label="Slideshow Controls">
+              {BACKGROUND_IMAGES.map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  role="tab"
+                  className={`qc-dot-btn ${idx === bgIndex ? 'is-active' : ''}`}
+                  onClick={() => setBgIndex(idx)}
+                  aria-selected={idx === bgIndex}
+                  aria-label={`Show slide ${idx + 1}`}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="qc-marquee-section">
+            <div className="qc-marquee-header">
+              <span className="qc-marquee-kicker">PLATFORM CAPABILITIES</span>
+              <span className="qc-marquee-hint">Hover to pause</span>
+            </div>
+            {renderFeatureMarquee(false)}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── RIGHT COLUMN (50% SCREEN): THEMED AUTHENTICATION SURFACE ─── */}
       <section className="qc-split-form-col" aria-labelledby="qc-welcome-heading">
         <div className="qc-form-container">
           {/* Top Branding Header */}
@@ -251,44 +386,10 @@ export const LoginPage = () => {
               </button>
             </form>
           </main>
-        </div>
-      </section>
 
-      {/* ─── RIGHT COLUMN (50% SCREEN): CYCLING VISUAL SHOWCASE ─── */}
-      <section className="qc-split-visual-col" aria-label="Hospital Environment Showcase">
-        {/* Animated Background Slides */}
-        <div className="qc-slides-viewport" aria-hidden="true">
-          {BACKGROUND_IMAGES.map((item, idx) => (
-            <div
-              key={item.src}
-              className={`qc-slide-img ${idx === bgIndex ? 'is-active' : ''}`}
-              style={{ backgroundImage: `url(${item.src})` }}
-            />
-          ))}
-          {/* Subtle Ambient Scrim */}
-          <div className="qc-visual-scrim" />
-        </div>
-
-        {/* Minimalist Floating Overlay Card */}
-        <div className="qc-visual-content-overlay">
-          <div className="qc-visual-glass-card">
-            <h2 className="qc-visual-quote-title">{currentSlide.title}</h2>
-            <p className="qc-visual-quote-desc">{currentSlide.subtitle}</p>
-
-            {/* Interactive Carousel Dots */}
-            <div className="qc-dots-bar" role="tablist" aria-label="Slideshow Controls">
-              {BACKGROUND_IMAGES.map((_, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  role="tab"
-                  className={`qc-dot-btn ${idx === bgIndex ? 'is-active' : ''}`}
-                  onClick={() => setBgIndex(idx)}
-                  aria-selected={idx === bgIndex}
-                  aria-label={`Show slide ${idx + 1}`}
-                />
-              ))}
-            </div>
+          {/* Mobile/Tablet Compact Feature Strip (hidden on desktop) */}
+          <div className="qc-mobile-marquee-wrap">
+            {renderFeatureMarquee(true)}
           </div>
         </div>
       </section>
