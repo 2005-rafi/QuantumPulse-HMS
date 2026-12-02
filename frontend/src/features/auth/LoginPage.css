@@ -233,6 +233,22 @@
   color: var(--qc-on-surface-variant);
 }
 
+.qc-split-form-col .md3-field-label {
+  background-color: var(--qc-surface-container-lowest);
+  font-size: 0.88rem;
+}
+
+.qc-split-form-col .md3-field-input.has-leading ~ .md3-field-label {
+  left: 42px;
+}
+
+.qc-split-form-col .md3-field-input:focus ~ .md3-field-label,
+.qc-split-form-col .md3-field-input:not(:placeholder-shown) ~ .md3-field-label,
+.qc-split-form-col .md3-field-input.is-filled ~ .md3-field-label {
+  left: 10px;
+  font-size: 0.72rem;
+}
+
 .qc-split-form-col .md3-field-trailing-icon {
   right: 12px;
   color: var(--qc-on-surface-variant);

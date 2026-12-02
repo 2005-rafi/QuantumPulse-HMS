@@ -257,7 +257,7 @@ export const LoginPage = () => {
             <div className="qc-welcome-block">
               <h1 id="qc-welcome-heading" className="qc-welcome-title">Welcome back</h1>
               <p className="qc-welcome-subtitle">
-                Sign in with your authorized staff credentials to access your designated clinical portal.
+                Sign in to access your daily schedule, patients, and care tools.
               </p>
             </div>
 
@@ -269,7 +269,7 @@ export const LoginPage = () => {
                   id="username"
                   name="username"
                   type="text"
-                  label="Staff Username or ID"
+                  label="Enter your Staff ID"
                   value={form.username}
                   onChange={handleFieldChange}
                   onFocus={() => handleFieldFocus('username')}
@@ -297,7 +297,7 @@ export const LoginPage = () => {
                   id="password"
                   name="password"
                   type={showPassword ? 'text' : 'password'}
-                  label="Workstation Password"
+                  label="Enter your password"
                   value={form.password}
                   onChange={handleFieldChange}
                   onFocus={() => handleFieldFocus('password')}
@@ -347,7 +347,7 @@ export const LoginPage = () => {
                       </svg>
                     )}
                   </span>
-                  <span className="qc-remember-text">Remember workstation</span>
+                  <span className="qc-remember-text">Keep me signed in</span>
                 </label>
 
                 <button
@@ -355,7 +355,7 @@ export const LoginPage = () => {
                   className="qc-assist-btn"
                   onClick={handleNeedAssistance}
                 >
-                  Need assistance?
+                  Need help signing in?
                 </button>
               </div>
 
@@ -371,11 +371,11 @@ export const LoginPage = () => {
                 ) : isSubmitting ? (
                   <>
                     <span className="qc-btn-spinner" aria-hidden="true" />
-                    <span>Authorizing Session...</span>
+                    <span>Signing you in...</span>
                   </>
                 ) : (
                   <>
-                    <span>Sign In to Workstation</span>
+                    <span>Sign In</span>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <line x1="5" y1="12" x2="19" y2="12" />
                       <polyline points="12 5 19 12 12 19" />
