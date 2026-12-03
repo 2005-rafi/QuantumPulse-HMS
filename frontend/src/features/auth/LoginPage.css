@@ -39,7 +39,7 @@
 /* ── VIEWPORT CONTAINER (100dvh Zero-Scroll 50/50 Split Screen) ── */
 .qc-split-viewport {
   position: relative;
-  width: 100vw;
+  width: 100%;
   height: 100vh;
   height: 100dvh;
   display: flex;
@@ -600,22 +600,33 @@
     min-height: 100vh;
     min-height: 100dvh;
     overflow-y: auto;
+    overflow-x: hidden;
     background-color: var(--qc-surface);
   }
 
   .qc-split-form-col {
     flex: 1 1 100%;
     width: 100%;
+    height: auto;
     min-height: 100vh;
     min-height: 100dvh;
     border-right: none;
-    padding: 2rem 1.5rem;
+    padding: 1.75rem 2rem;
+    gap: 1.25rem;
+    justify-content: space-between;
   }
 
   .qc-form-container {
     max-width: 460px;
     margin: 0 auto;
-    padding: 0;
+    padding: 1.85rem 1.75rem;
+    gap: 1.25rem;
+  }
+
+  .qc-right-marquee-band {
+    margin-inline: -2rem;
+    width: calc(100% + 4rem);
+    max-width: none;
   }
 
   .qc-split-visual-col {
@@ -623,32 +634,97 @@
   }
 }
 
-/* Small Mobile Phones (<= 480px) */
-@media (max-width: 480px) {
+/* Pure Mobile Phones (<= 600px) */
+@media (max-width: 600px) {
   .qc-split-form-col {
-    padding: 1.5rem 1.15rem;
+    padding: 0.875rem 0.875rem max(0.875rem, env(safe-area-inset-bottom));
+    gap: 0.75rem;
+  }
+
+  .qc-form-container {
+    max-width: 100%;
+    padding: 1.35rem 1.125rem;
+    gap: 1rem;
+    border-radius: var(--qc-radius-md);
+  }
+
+  .qc-form-body {
+    gap: 1.1rem;
+  }
+
+  .qc-auth-form {
+    gap: 1rem;
+  }
+
+  .qc-brand-group {
+    gap: 0.85rem;
   }
 
   .qc-brand-logo-wrap {
     width: 46px;
     height: 46px;
+    border-radius: var(--qc-radius-sm);
   }
 
   .qc-brand-logo {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
   }
 
   .qc-brand-name {
-    font-size: 1.35rem;
+    font-size: 1.3rem;
+  }
+
+  .qc-brand-tagline {
+    font-size: 0.8rem;
   }
 
   .qc-welcome-title {
-    font-size: 1.75rem;
+    font-size: 1.65rem;
+  }
+
+  .qc-welcome-subtitle {
+    font-size: 0.86rem;
+    line-height: 1.45;
+  }
+
+  .qc-split-form-col .md3-field-input {
+    min-height: 48px;
+    height: 48px;
+    font-size: 16px; /* Prevent iOS Safari zoom on input focus */
   }
 
   .qc-signin-btn {
     height: 48px;
-    font-size: 0.92rem;
+    font-size: 0.94rem;
+    margin-top: 0.25rem;
+  }
+
+  .qc-auth-footer-note {
+    font-size: 0.76rem;
+  }
+
+  .qc-right-marquee-band {
+    margin-inline: -0.875rem;
+    width: calc(100% + 1.75rem);
+  }
+
+  .qc-feature-pill {
+    padding: 0.45rem 0.75rem;
+    max-width: 220px;
+    border-radius: var(--qc-radius-sm);
+  }
+
+  .qc-feature-pill-icon {
+    font-size: 17px;
+  }
+
+  .qc-feature-pill-title {
+    font-size: 0.72rem;
+  }
+
+  .qc-feature-pill-desc {
+    font-size: 0.65rem;
+    -webkit-line-clamp: 1;
   }
 }
